@@ -57,9 +57,10 @@ function buildTabItem(tab, globalIdx, container) {
         justifyContent: 'flex-start',
         minHeight:      '44px',
         padding:        '8px 12px',
-        borderRadius:   '8px',
+        borderRadius:   '12px',
+        cornerShape:    'superellipse(1.5)',
         cursor:         'pointer',
-        transition:     'background 0.12s ease, opacity 0.15s ease',
+        transition:     'background 80ms ease, opacity 80ms ease',
         background:     'transparent',
         userSelect:     'none',
         pointerEvents:  'auto',
@@ -98,17 +99,14 @@ function buildTabItem(tab, globalIdx, container) {
         borderRadius: '4px',
     });
     function mountIconFallback() {
+        const fallback = getTabRowIconFallback(tab);
+        const svg = typeof ysKubaiIconSvg === 'function' ? ysKubaiIconSvg(fallback, 16) : '';
+        if (svg) {
+            iconSlot.style.color = 'var(--ys-text-primary)';
+            iconSlot.innerHTML = svg;
+            return;
+        }
         iconSlot.textContent = '';
-        const span = document.createElement('span');
-        span.textContent = getTabRowIconFallback(tab);
-        Object.assign(span.style, {
-            fontSize: '12px',
-            lineHeight: '1',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-        });
-        iconSlot.appendChild(span);
     }
     const resolvedIconUrl = resolveTabIconUrl(tab, 64);
     if (resolvedIconUrl) {
@@ -153,16 +151,19 @@ function buildTabItem(tab, globalIdx, container) {
 
     const closeBtn = document.createElement('div');
     closeBtn.className = 'ys-close-btn';
-    const closeGlyph = document.createElement('span');
-    closeGlyph.textContent = '✕';
-    Object.assign(closeGlyph.style, {
-        display: 'block',
-        fontSize: '11px',
-        lineHeight: '1',
-        fontWeight: '600',
-        transform: 'translateY(-0.5px)',
-    });
-    closeBtn.appendChild(closeGlyph);
+    if (typeof ysKubaiIconSvg === 'function') {
+        closeBtn.innerHTML = ysKubaiIconSvg('x', 11);
+    } else {
+        const closeGlyph = document.createElement('span');
+        closeGlyph.textContent = '✕';
+        Object.assign(closeGlyph.style, {
+            display: 'block',
+            fontSize: '11px',
+            lineHeight: '1',
+            fontWeight: '600',
+        });
+        closeBtn.appendChild(closeGlyph);
+    }
     Object.assign(closeBtn.style, {
         width:           '18px',
         height:          '18px',
@@ -170,8 +171,8 @@ function buildTabItem(tab, globalIdx, container) {
         display:         'flex',
         alignItems:      'center',
         justifyContent:  'center',
-        color:           'rgba(0, 0, 0, 0.35)',
-        background:      'rgba(0, 0, 0, 0.06)',
+        color:           'var(--ys-close-text, rgba(0, 0, 0, 0.55))',
+        background:      'var(--ys-close-bg, rgba(0, 0, 0, 0.08))',
         transition:      'opacity 0.12s ease',
         opacity:         '0',
         pointerEvents:   'none',
@@ -218,12 +219,6 @@ function buildTabItem(tab, globalIdx, container) {
             labelEl.textContent = pageLabel;
             Object.assign(labelEl.style, {
                 fontSize:       '11px',
-                fontWeight:     '600',
-                color:          'var(--ys-ai-text)',
-                background:     'var(--ys-ai-bg)',
-                border:         '1px solid var(--ys-ai-border)',
-                borderRadius:   '4px',
-                padding:        '2px 6px',
                 flexShrink:     '0',
                 whiteSpace:     'nowrap',
                 lineHeight:     '1.5',

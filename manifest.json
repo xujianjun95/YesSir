@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "__MSG_extensionName__",
-    "version": "1.5.5",
+    "version": "1.5.8",
     "description": "__MSG_extensionDescription__",
     "default_locale": "zh_CN",
     "permissions": [
@@ -22,6 +22,8 @@
       {
         "resources": [
           "_favicon/*",
+          "icon_128.png",
+          "icon_master_1024.png",
           "_locales/en/messages.json",
           "_locales/zh_CN/messages.json"
         ],
@@ -29,6 +31,15 @@
       }
     ],
     "action": {},
+    "commands": {
+      "switch_to_last_tab": {
+        "suggested_key": {
+          "default": "Ctrl+E",
+          "mac": "Command+E"
+        },
+        "description": "__MSG_commandSwitchLastTab__"
+      }
+    },
     "icons": {
       "16":  "icon_16.png",
       "48":  "icon_48.png",
@@ -44,6 +55,7 @@
           "content.js",
           "content-switcher/00-i18n.js",
           "content-switcher/01-utils-and-state.js",
+          "content-switcher/01b-liquid-glass-and-icons.js",
           "content-switcher/02-selection-and-scroll.js",
           "content-switcher/03-build-tab-item.js",
           "content-switcher/04a-custom-grouping-rules.js",

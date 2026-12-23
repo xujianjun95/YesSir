@@ -947,7 +947,7 @@ function showYsCustomGroupingRulesModal() {
             };
             renderList();
         });
-    }, { width: '500px', scrollable: true, centerInViewport: true });
+    }, { width: '500px', scrollable: true, centerInViewport: true, icon: 'sliders' });
 }
 
 function ysShowCustomRuleEditor(existingRule, sourceRules) {
@@ -1490,5 +1490,6 @@ function ysShowCustomRuleEditor(existingRule, sourceRules) {
         contentMaxHeight: 'calc(100vh - 104px)',
         scrollable: true,
         centerInViewport: true,
+        icon: 'sliders',
     });
 }

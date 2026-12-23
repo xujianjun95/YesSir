@@ -14,9 +14,10 @@ function ysHandleSwitcherSearchEnter(event, handleEnter) {
 }
 
 function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
-    chrome.storage.local.get({ themeMode: 'light' }, (res) => {
+    chrome.storage.local.get({ themeMode: 'auto', accentColor: 'blue' }, (res) => {
         if (typeof ysApplyDataThemeAttr === 'function') ysApplyDataThemeAttr(res.themeMode);
         else document.documentElement.setAttribute('data-ys-theme', res.themeMode === 'dark' ? 'dark' : 'light');
+        if (typeof ysApplyDataAccentAttr === 'function') ysApplyDataAccentAttr(res.accentColor);
     });
     ensureYsThemeStylesInjected();
 
@@ -56,16 +57,26 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
         alignItems:     'center',
         justifyContent: 'center',
         boxSizing:      'border-box',
-        background:     'var(--ys-overlay-bg)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        opacity:        '0',
-        transition:     'opacity 0.34s cubic-bezier(0.16,1,0.3,1)',
+        background:     'transparent',
         pointerEvents:  'auto',
         fontFamily:     '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         lineHeight:     '1.4',
         gap:            '28px',
     });
+
+    const backdropLayer = document.createElement('div');
+    backdropLayer.id = 'ys-switcher-backdrop';
+    Object.assign(backdropLayer.style, {
+        position:             'fixed',
+        inset:                '0',
+        zIndex:               '0',
+        pointerEvents:        'none',
+        background:           'var(--ys-overlay-bg)',
+        backdropFilter:       'blur(3px)',
+        WebkitBackdropFilter: 'blur(3px)',
+        opacity:              '1',
+    });
+    overlay.appendChild(backdropLayer);
 
     overlay.addEventListener('mousedown', (e) => {
         if (e.target === overlay) hideSwitcher();
@@ -83,54 +94,87 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
     const card = document.createElement('div');
     card.id = 'ys-switcher-card';
     Object.assign(card.style, {
+        position:       'relative',
+        zIndex:         '1',
         background:     'var(--ys-card-bg)',
-        backdropFilter: 'saturate(180%) blur(30px)',
-        WebkitBackdropFilter: 'saturate(180%) blur(30px)',
-        border:         '1px solid var(--ys-card-border)',
-        borderRadius:   '20px',
+        backdropFilter: 'var(--ys-glass-filter)',
+        WebkitBackdropFilter: 'var(--ys-glass-filter)',
+        border:         'none',
+        borderRadius:   '24px',
+        cornerShape:    'superellipse(1.5)',
         boxShadow:      'var(--ys-card-shadow)',
         width:          '700px',
         height:         'min(620px, 80vh)',
         display:        'flex',
         flexDirection:  'column',
         overflow:       'hidden',
-        opacity:        '0',
-        transform:      'translateY(10px)',
-        transition:     'transform 0.26s cubic-bezier(0.16,1,0.3,1), opacity 0.34s cubic-bezier(0.16,1,0.3,1), background 0.3s ease, box-shadow 0.3s ease',
+        opacity:        '1',
+        transform:      isRefresh ? 'none' : 'translate(0, 6px) scale(0.975)',
+        transition:     'transform 160ms cubic-bezier(0.2, 0.9, 0.25, 1), background 0.2s ease, box-shadow 0.2s ease',
     });
+
+    const glassInnerLight = document.createElement('div');
+    glassInnerLight.className = 'ys-glass-inner-light';
+    Object.assign(glassInnerLight.style, {
+        position:      'absolute',
+        inset:         '0',
+        borderRadius:  'inherit',
+        pointerEvents: 'none',
+        background:    'var(--ys-card-inner-light)',
+        zIndex:        '0',
+    });
+    card.appendChild(glassInnerLight);
 
     const header = document.createElement('div');
     Object.assign(header.style, {
-        padding:        '16px 20px 14px',
+        position:       'relative',
+        zIndex:         '20',
+        padding:        '16px 20px 12px',
         display:        'flex',
         flexDirection:  'column',
-        gap:            '14px',
-        borderBottom:   '1px solid var(--ys-divider)',
+        gap:            '12px',
+        borderBottom:   '0.5px solid var(--ys-divider)',
         flexShrink:     '0',
     });
 
+    let titleLogoUrl = '';
+    let hdLogoUrl = '';
+    try {
+        titleLogoUrl = chrome.runtime.getURL('icon_128.png');
+        hdLogoUrl = chrome.runtime.getURL('icon_master_1024.png');
+    } catch (_) { /* 非扩展环境保留矢量图标 */ }
+    const titleIconHtml = titleLogoUrl
+        ? `<img src="${titleLogoUrl}" alt="" draggable="false" style="width:30px;height:30px;max-width:30px;display:block;object-fit:contain;flex-shrink:0;">`
+        : (typeof ysKubaiIconSvg === 'function' ? ysKubaiIconSvg('tab-group', 16) : '');
+    const titleIconBoxStyle = titleLogoUrl
+        ? 'width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;'
+        : 'width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:var(--ys-accent-bg);color:var(--ys-accent-text);flex-shrink:0;';
+    const searchIconHtml = typeof ysKubaiIconSvg === 'function'
+        ? `<span style="position:absolute;left:4px;top:50%;transform:translateY(-50%);z-index:2;color:var(--ys-search-icon);pointer-events:none;display:flex;">${ysKubaiIconSvg('search', 15)}</span>`
+        : `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="position:absolute;left:4px;top:50%;transform:translateY(-50%);z-index:2;"><circle cx="7" cy="7" r="5" stroke="var(--ys-search-icon)" stroke-width="1.5"/><path d="M11 11L14 14" stroke="var(--ys-search-icon)" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+
+    const tabSwitchHtml = ysEscapeHtml(ysT('webSearchModeTabSwitch')).replace(/\s*\bTab\b\s*/, '<kbd class="ys-kbd">Tab</kbd>');
     header.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; min-height:28px;">
-        <span style="font-size:14px;font-weight:700;color:var(--ys-text-title);letter-spacing:0.02em;white-space:nowrap;flex-shrink:0;user-select:none;-webkit-user-select:none;">${ysT('panelTitle')}</span>
+      <div style="display:flex; justify-content:space-between; align-items:center; min-height:30px; position:relative; z-index:30;">
+        <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+          <span id="ys-title-logo" style="${titleIconBoxStyle}">${titleIconHtml}</span>
+        </div>
         
-        <div id="ys-top-actions" style="display:flex; gap:8px; position:relative; align-items:center;"></div>
+        <div id="ys-top-actions"></div>
       </div>
 
       <div id="ys-search-bar-wrapper" style="
-        position:relative; width:100%; border-radius:10px;
-        border:1px solid var(--ys-search-border); background:var(--ys-search-bg);
-        box-shadow:var(--ys-search-shadow);
-        transition:border-color 0.22s ease, box-shadow 0.22s ease;
+        position:relative; width:100%; border-radius:0;
+        border:none; border-bottom:0.5px solid var(--ys-divider); background:transparent;
+        box-shadow:none;
+        transition:border-color 0.2s ease;
         box-sizing:border-box; overflow:hidden;
       ">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);z-index:2;">
-          <circle cx="7" cy="7" r="5" stroke="var(--ys-search-icon)" stroke-width="1.5"/>
-          <path d="M11 11L14 14" stroke="var(--ys-search-icon)" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
+        ${searchIconHtml}
         <input id="ys-search-input" type="text" placeholder="${ysSwitcherPlaceholderDefault()}" style="
-          width:100%; padding:9px 12px 9px 34px;
+          width:100%; padding:8px 12px 8px 28px;
           border:none; background:transparent;
-          font-size:13px; line-height:1.4; color:var(--ys-text-primary); outline:none;
+          font-size:13.5px; line-height:1.4; color:var(--ys-text-primary); outline:none;
           font-family:inherit; height:auto; min-height:0; max-height:none;
           appearance:none; -webkit-appearance:none;
           box-sizing:border-box; position:relative; z-index:1;
@@ -139,9 +183,10 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
         <div id="ys-web-search-hint" style="
           position:absolute; right:14px; top:50%; transform:translateY(-50%);
           z-index:2; color:var(--ys-text-secondary); font-size:12px;
+          display:inline-flex; align-items:center; gap:6px;
           pointer-events:none; white-space:nowrap;
           transition:opacity 0.2s ease; opacity:1;
-        "><span>(</span><span>${ysT('webSearchModeTabSwitch')} </span><span id="ys-web-mode-word" style="display:inline-flex;"><span id="ys-web-mode-highlight" style="color:var(--ys-accent);font-weight:700;text-shadow:0 0 6px var(--ys-accent-glow);">${ysT('webSearchModeWordWeb')}</span><span style="color:var(--ys-text-secondary);font-weight:400;"> ${ysT('webSearchModeWordMode')}</span></span><span>)</span></div>
+        "><span style="display:inline-flex;align-items:center;gap:6px;">${tabSwitchHtml}</span><span id="ys-web-mode-word" style="display:inline-flex;align-items:center;gap:6px;"><span id="ys-web-mode-highlight" class="ys-mode-badge">${ysT('webSearchModeWordWeb')}</span><span style="color:var(--ys-text-secondary);font-weight:400;">${ysT('webSearchModeWordMode')}</span></span></div>
         <button id="ys-web-search-enter-btn" type="button" title="${ysT('webSearchEnterTitle')}" style="
           position:absolute; right:6px; top:50%;
           transform:translateY(-50%) scale(0.5) translateX(10px);
@@ -151,7 +196,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
           background:var(--ys-accent-bg); color:var(--ys-accent);
           font-size:11px; font-weight:600; line-height:1;
           cursor:pointer; white-space:nowrap;
-          box-shadow:inset 0 0 0 1px var(--ys-accent-hover);
+          box-shadow:none;
           transition:all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
           z-index:3;
         "><span style="font-size:12px;">↵</span><span>Enter</span></button>
@@ -181,135 +226,222 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
 
     const topActions = header.querySelector('#ys-top-actions');
 
-    function createFluidButton(id, emoji, label, colors, titleAttr, opts = {}) {
-        const resolveFluidColor = (value) => (
-            typeof value === 'string' && value.startsWith('--') ? `var(${value})` : value
+    const titleLogoEl = header.querySelector('#ys-title-logo');
+    function playLogoEasterEgg() {
+        if (!card.isConnected || card.querySelector('#ys-easter-egg-stage')) return;
+        const mainLayers = Array.from(card.children).filter(
+            (el) => !el.classList.contains('ys-glass-inner-light') && el.id !== 'ys-easter-egg-stage'
         );
-        const btn = document.createElement('div');
-        btn.id = id;
-        btn.classList.add('ys-fluid-btn');
-        btn.dataset.selected = 'false';
-        btn.dataset.lockExpanded = opts.lockExpanded ? 'true' : 'false';
-        btn.title = titleAttr || label;
-        btn.fluidColors = colors;
-
-        function collapseFluidEl(el) {
-            const c = el.fluidColors;
-            if (!c) return;
-            el.style.maxWidth = '28px';
-            el.style.padding = '0 6px';
-            el.style.background = resolveFluidColor(c.defaultBg);
-            const t = el.querySelector('.ys-btn-text');
-            if (t) t.style.opacity = '0';
-        }
-
-        function applyFluidExpanded() {
-            btn.style.maxWidth = '100px';
-            btn.style.padding = '0 10px';
-            btn.style.background = resolveFluidColor(colors.hoverBg);
-            const t = btn.querySelector('.ys-btn-text');
-            if (t) t.style.opacity = '1';
-        }
-
-        Object.assign(btn.style, {
-            display: 'flex',
-            alignItems: 'center',
-            height: '28px',
-            padding: '0 6px',
-            background: resolveFluidColor(colors.defaultBg),
-            border: `1px solid ${resolveFluidColor(colors.border)}`,
-            borderRadius: '8px',
-            cursor: 'pointer',
-            boxSizing: 'border-box',
-            overflow: 'hidden',
-            maxWidth: '28px',
-            transition: 'max-width 0.62s cubic-bezier(0.25, 1, 0.5, 1), background 0.32s ease, padding 0.62s cubic-bezier(0.25, 1, 0.5, 1)',
-            flexShrink: '0',
+        mainLayers.forEach((el) => {
+            el.style.transition = 'opacity 180ms ease-out, transform 220ms cubic-bezier(0.16, 1, 0.3, 1)';
+            el.style.opacity = '0';
+            el.style.transform = 'scale(0.97)';
+            el.style.pointerEvents = 'none';
         });
-        btn.innerHTML = `
-            <span style="font-size:12px; flex-shrink:0; width:14px; display:flex; justify-content:center;">${emoji}</span>
-            <span class="ys-btn-text" style="font-size:11px; font-weight:600; color:${resolveFluidColor(colors.text)}; margin-left:6px; opacity:0; transition:opacity 0.48s ease; white-space:nowrap; pointer-events:none;">${label}</span>
+
+        const stage = document.createElement('div');
+        stage.id = 'ys-easter-egg-stage';
+        const isEn = typeof ysGetResolvedLanguage === 'function' && ysGetResolvedLanguage() === 'en';
+        const shardVectors = [
+            { sx: -96, sy: -88, sr: '-140deg', sparkle: false },
+            { sx: 92, sy: -94, sr: '160deg', sparkle: false },
+            { sx: -112, sy: -14, sr: '-110deg', sparkle: true },
+            { sx: 118, sy: -20, sr: '130deg', sparkle: true },
+            { sx: -78, sy: 72, sr: '-95deg', sparkle: false },
+            { sx: 84, sy: 76, sr: '115deg', sparkle: false },
+            { sx: -38, sy: -116, sr: '-80deg', sparkle: true },
+            { sx: 44, sy: -114, sr: '90deg', sparkle: true },
+            { sx: -124, sy: 34, sr: '-160deg', sparkle: false },
+            { sx: 122, sy: 30, sr: '150deg', sparkle: false },
+        ];
+        const shardsHtml = shardVectors
+            .map((v) => `<span class="ys-egg-shard${v.sparkle ? ' ys-egg-sparkle' : ''}" style="--sx:${v.sx}px;--sy:${v.sy}px;--sr:${v.sr};"></span>`)
+            .join('');
+        const eggLogoSrc = hdLogoUrl || titleLogoUrl;
+        const hatchedLogoHtml = eggLogoSrc
+            ? `<img src="${eggLogoSrc}" alt="YesSir" draggable="false">`
+            : (typeof ysKubaiIconSvg === 'function' ? ysKubaiIconSvg('sparkles', 96) : '');
+
+        stage.innerHTML = `
+          <div class="ys-egg-scene">
+            <div class="ys-egg-glow"></div>
+            <div class="ys-egg-shadow"></div>
+            <svg class="ys-egg-svg" viewBox="0 0 160 196" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="ys-egg-shell-grad" cx="36%" cy="28%" r="72%">
+                  <stop offset="0%" stop-color="#FFFDF8"/>
+                  <stop offset="52%" stop-color="#FBF3E4"/>
+                  <stop offset="100%" stop-color="#EAD8BA"/>
+                </radialGradient>
+                <clipPath id="ys-egg-top-clip">
+                  <path d="M0 0 H160 V106 L124 94 L98 112 L74 92 L50 110 L26 95 L0 106 Z"/>
+                </clipPath>
+                <clipPath id="ys-egg-bottom-clip">
+                  <path d="M0 106 L26 95 L50 110 L74 92 L98 112 L124 94 L160 106 V196 H0 Z"/>
+                </clipPath>
+              </defs>
+              <g class="ys-egg-top" clip-path="url(#ys-egg-top-clip)">
+                <path d="M80 12 C118 12 146 66 146 116 C146 160 118 184 80 184 C42 184 14 160 14 116 C14 66 42 12 80 12 Z" fill="url(#ys-egg-shell-grad)" stroke="rgba(168, 140, 102, 0.36)" stroke-width="1.5"/>
+                <ellipse cx="56" cy="54" rx="16" ry="28" transform="rotate(-18 56 54)" fill="rgba(255,255,255,0.68)"/>
+              </g>
+              <g class="ys-egg-bottom" clip-path="url(#ys-egg-bottom-clip)">
+                <path d="M80 12 C118 12 146 66 146 116 C146 160 118 184 80 184 C42 184 14 160 14 116 C14 66 42 12 80 12 Z" fill="url(#ys-egg-shell-grad)" stroke="rgba(168, 140, 102, 0.36)" stroke-width="1.5"/>
+              </g>
+              <path class="ys-egg-crack" d="M22 104 L50 110 L74 92 L98 112 L124 94 L142 102" stroke="#8A6E4B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            ${shardsHtml}
+            <div class="ys-egg-hatched-logo">${hatchedLogoHtml}</div>
+          </div>
+          <div class="ys-egg-caption">
+            <div class="ys-egg-caption-title">YesSir!</div>
+            <div class="ys-egg-caption-hint">${isEn ? 'Click anywhere to return' : '点击任意处返回'}</div>
+          </div>
         `;
+        card.appendChild(stage);
 
-        btn.addEventListener('mouseenter', () => {
-            applyFluidExpanded();
+        const timers = [];
+        const eggSvg = stage.querySelector('.ys-egg-svg');
+        let dismissed = false;
+        const prevEscClose = window.__ysActiveSubViewClose;
+
+        const dismissEgg = () => {
+            if (dismissed) return;
+            dismissed = true;
+            timers.forEach((t) => clearTimeout(t));
+            if (window.__ysActiveSubViewClose === dismissEgg) {
+                window.__ysActiveSubViewClose = prevEscClose || null;
+            }
+            stage.style.opacity = '0';
+            setTimeout(() => {
+                if (stage.isConnected) stage.remove();
+                mainLayers.forEach((el) => {
+                    el.style.opacity = '';
+                    el.style.transform = '';
+                    el.style.pointerEvents = '';
+                });
+                const searchEl = document.getElementById('ys-search-input');
+                if (searchEl && searchEl.isConnected) searchEl.focus();
+            }, 200);
+        };
+
+        window.__ysActiveSubViewClose = dismissEgg;
+        stage.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            dismissEgg();
         });
 
-        btn.addEventListener('mouseleave', () => {
-            if (btn.dataset.lockExpanded === 'true') return;
-            if (btn.dataset.selected === 'true') return;
-            collapseFluidEl(btn);
+        requestAnimationFrame(() => {
+            stage.style.opacity = '1';
+            if (eggSvg) eggSvg.classList.add('ys-egg-drop');
         });
-
-        // 捕获阶段：先切换「钉住展开」状态，再执行业务 click
-        btn.addEventListener('click', () => {
-            if (btn.dataset.lockExpanded === 'true') {
-                applyFluidExpanded();
-                return;
+        timers.push(setTimeout(() => {
+            if (eggSvg) {
+                eggSvg.classList.remove('ys-egg-drop');
+                void eggSvg.offsetWidth;
+                eggSvg.classList.add('ys-egg-wobble');
             }
-            const isSelected = btn.dataset.selected === 'true';
-            const next = !isSelected;
-            btn.dataset.selected = next ? 'true' : 'false';
-
-            if (next) {
-                const parent = btn.parentElement;
-                if (parent) {
-                    parent.querySelectorAll('.ys-fluid-btn').forEach((el) => {
-                        if (el !== btn && el.dataset.selected === 'true' && el.dataset.lockExpanded !== 'true') {
-                            el.dataset.selected = 'false';
-                            collapseFluidEl(el);
-                        }
-                    });
-                }
-                applyFluidExpanded();
-            }
-            // 取消选中时不立刻收缩：若仍在 hover，由 mouseenter 已保持展开；移出后由 mouseleave 收缩
-        }, true);
-
-        if (btn.dataset.lockExpanded === 'true') {
-            applyFluidExpanded();
-        }
-
-        return btn;
+        }, 480));
+        timers.push(setTimeout(() => {
+            stage.classList.add('ys-egg-cracking', 'ys-egg-warming');
+        }, 820));
+        timers.push(setTimeout(() => {
+            stage.classList.remove('ys-egg-warming');
+            stage.classList.add('ys-cracked');
+        }, 1220));
+        timers.push(setTimeout(() => {
+            stage.classList.add('ys-egg-caption-in');
+        }, 1520));
     }
 
-    // 1. AI 聚合 (核心功能：🤖 全息青绿)
-    const aiGroupBtn = createFluidButton('ys-ai-group-btn', '🤖', ysT('btnAiGroup'), {
-        defaultBg: '--ys-ai-bg',
-        hoverBg: '--ys-ai-hover',
-        border: '--ys-ai-border',
-        text: '--ys-ai-text',
-    }, ysT('btnAiGroupTitle'), { lockExpanded: true });
+    if (titleLogoEl) {
+        let logoClickCount = 0;
+        let lastLogoClickAt = 0;
+        let logoBounceTimer = null;
+        titleLogoEl.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const now = Date.now();
+            if (now - lastLogoClickAt > 2200) logoClickCount = 0;
+            lastLogoClickAt = now;
+            logoClickCount += 1;
+            if (logoBounceTimer) clearTimeout(logoBounceTimer);
+            const tilt = logoClickCount >= 6 ? (logoClickCount % 2 === 0 ? -8 : 8) : 0;
+            titleLogoEl.style.transform = `scale(0.86) rotate(${tilt}deg)`;
+            logoBounceTimer = setTimeout(() => {
+                titleLogoEl.style.transform = `scale(1.08) rotate(${-tilt * 0.5}deg)`;
+                logoBounceTimer = setTimeout(() => {
+                    titleLogoEl.style.transform = '';
+                }, 110);
+            }, 70);
+            if (logoClickCount >= 10) {
+                logoClickCount = 0;
+                playLogoEasterEgg();
+            }
+        });
+    }
 
-    const regretBtn = createFluidButton('ys-regret-btn', '💊', ysT('btnUndo'), {
-        defaultBg: '--ys-btn-bg',
-        hoverBg: '--ys-btn-hover',
-        border: '--ys-btn-border',
-        text: '--ys-btn-text',
-    }, ysT('btnUndoTitle'));
+    const topIcon = (name, fallback) => {
+        if (typeof ysKubaiMotionIconSvg === 'function') {
+            const motion = ysKubaiMotionIconSvg(name, 14);
+            if (motion) return motion;
+        }
+        return typeof ysKubaiIconSvg === 'function' ? ysKubaiIconSvg(name, 14) : fallback;
+    };
 
-    const settingsBtn = createFluidButton('ys-main-settings-btn', '⚙️', ysT('btnSettings'), {
-        defaultBg: '--ys-btn-bg',
-        hoverBg: '--ys-btn-hover',
-        border: '--ys-btn-border',
-        text: '--ys-btn-text',
-    }, ysT('btnSettingsTitle'));
+    const attachTopIconMotion = (btn) => {
+        const motionSvg = btn.querySelector('svg[data-ys-motion]');
+        if (!motionSvg || typeof ysKubaiAttach !== 'function') return;
+        const spec = typeof ysKubaiMotionFx === 'function' ? ysKubaiMotionFx(motionSvg.getAttribute('data-ys-motion')) : null;
+        if (!spec) return;
+        const ctrl = ysKubaiAttach(motionSvg, spec);
+        btn.addEventListener('mouseenter', () => ctrl.hover(true));
+        btn.addEventListener('mouseleave', () => ctrl.hover(false));
+    };
+
+    // 1. AI 聚合（主操作胶囊）
+    const aiIcon = topIcon('sparkles', '');
+    const aiGroupBtn = document.createElement('button');
+    aiGroupBtn.type = 'button';
+    aiGroupBtn.id = 'ys-ai-group-btn';
+    aiGroupBtn.className = 'ys-top-primary-btn';
+    aiGroupBtn.title = ysT('btnAiGroupTitle');
+    aiGroupBtn.setAttribute('aria-label', ysT('btnAiGroup'));
+    aiGroupBtn.innerHTML = `<span style="display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${aiIcon}</span><span>${ysT('btnAiGroup')}</span>`;
+
+    // 2. 右侧工具胶囊：后悔药 + 设置
+    const utilityGroup = document.createElement('div');
+    utilityGroup.className = 'ys-top-utility-group';
+
+    const undoIcon = topIcon('undo-2', '');
+    const regretBtn = document.createElement('button');
+    regretBtn.type = 'button';
+    regretBtn.id = 'ys-regret-btn';
+    regretBtn.className = 'ys-top-icon-btn';
+    regretBtn.setAttribute('aria-label', ysT('btnUndoTitle'));
+    regretBtn.innerHTML = `${undoIcon}<span class="ys-top-tooltip">${ysT('btnUndo')}</span>`;
+
+    const utilitySep = document.createElement('span');
+    utilitySep.className = 'ys-top-utility-sep';
+    utilitySep.setAttribute('aria-hidden', 'true');
+
+    const settingsIcon = topIcon('settings', '');
+    const settingsBtn = document.createElement('button');
+    settingsBtn.type = 'button';
+    settingsBtn.id = 'ys-main-settings-btn';
+    settingsBtn.className = 'ys-top-icon-btn';
+    settingsBtn.dataset.open = 'false';
+    settingsBtn.setAttribute('aria-label', ysT('btnSettingsTitle'));
+    settingsBtn.innerHTML = `${settingsIcon}<span class="ys-top-tooltip">${ysT('btnSettings')}</span>`;
+
+    utilityGroup.appendChild(regretBtn);
+    utilityGroup.appendChild(utilitySep);
+    utilityGroup.appendChild(settingsBtn);
 
     topActions.appendChild(aiGroupBtn);
-    topActions.appendChild(regretBtn);
-    topActions.appendChild(settingsBtn);
+    topActions.appendChild(utilityGroup);
 
-    // AI 聚合按钮做一层更深的 hover 态，增强“可操作”感
-    const AI_GROUP_HOVER_DEEP_BG = 'var(--ys-ai-hover-deep-bg)';
-    const AI_GROUP_HOVER_DEEP_BORDER = 'var(--ys-ai-hover-deep-border)';
-    aiGroupBtn.addEventListener('mouseenter', () => {
-        aiGroupBtn.style.background = AI_GROUP_HOVER_DEEP_BG;
-        aiGroupBtn.style.borderColor = AI_GROUP_HOVER_DEEP_BORDER;
-    });
-    aiGroupBtn.addEventListener('mouseleave', () => {
-        aiGroupBtn.style.background = 'var(--ys-ai-hover)';
-        aiGroupBtn.style.borderColor = 'var(--ys-ai-border)';
-    });
+    attachTopIconMotion(aiGroupBtn);
+    attachTopIconMotion(regretBtn);
+    attachTopIconMotion(settingsBtn);
 
     aiGroupBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -331,11 +463,11 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
             finishProcessing();
 
             if (err) {
-                showCustomToast(ysT('toastGroupFailed', [err]), 4000);
+                showCustomToast(ysT('toastGroupFailed', [err]), 4000, 'triangle-alert');
                 return;
             }
             if (res && res.success) {
-                showCustomToast(ysT('toastGroupSuccess', [String(res.groupCount)]), 3200);
+                showCustomToast(ysT('toastGroupSuccess', [String(res.groupCount)]), 3200, 'circle-check');
                 setTimeout(() => hideSwitcher(), 1500);
             } else {
                 let hint = ysT('toastGroupIncomplete');
@@ -350,7 +482,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
                     }
                 } else if (res && res.error === 'parse_failed') hint = ysT('toastAiParseError');
                 else if (res && res.error === 'no_http_tabs') hint = ysT('toastNoGroupableTabs');
-                showCustomToast('⚠️ ' + hint, 5500);
+                showCustomToast(hint, 5500, 'triangle-alert');
             }
         });
     });
@@ -364,9 +496,9 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
             if (res && res.success) {
                 hideSwitcher();
             } else {
-                regretBtn.style.borderColor = 'rgba(255, 100, 100, 0.3)';
+                regretBtn.dataset.flash = 'error';
                 setTimeout(() => {
-                    regretBtn.style.borderColor = 'rgba(0, 0, 0, 0.06)';
+                    delete regretBtn.dataset.flash;
                 }, 500);
             }
         });
@@ -376,33 +508,119 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
     settingsBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         let menu = document.getElementById('ys-settings-dropdown');
-        if (menu) { menu.remove(); return; }
+        if (menu) {
+            menu.remove();
+            settingsBtn.dataset.open = 'false';
+            return;
+        }
 
         menu = document.createElement('div');
         menu.id = 'ys-settings-dropdown';
+        settingsBtn.dataset.open = 'true';
+        let closeMenu = null;
+        const closeSettingsMenu = () => {
+            menu.remove();
+            settingsBtn.dataset.open = 'false';
+            if (closeMenu) {
+                document.removeEventListener('click', closeMenu);
+                closeMenu = null;
+            }
+        };
+        const btnRect = settingsBtn.getBoundingClientRect();
         Object.assign(menu.style, {
-            position: 'absolute', top: '36px', right: '0', background: 'var(--ys-settings-bg)',
-            backdropFilter: 'saturate(180%) blur(30px)', WebkitBackdropFilter: 'saturate(180%) blur(30px)',
-            border: '1px solid var(--ys-settings-border)', boxShadow: 'var(--ys-settings-shadow)',
-            borderRadius: '10px', padding: '6px', display: 'flex', flexDirection: 'column', gap: '2px', zIndex: '100', minWidth: '150px'
+            position: 'fixed',
+            top: `${Math.round(btnRect.bottom + 8)}px`,
+            right: `${Math.max(12, Math.round(window.innerWidth - btnRect.right))}px`,
+            background: 'var(--ys-settings-bg)',
+            backdropFilter: 'var(--ys-settings-filter, var(--ys-glass-filter))',
+            WebkitBackdropFilter: 'var(--ys-settings-filter, var(--ys-glass-filter))',
+            border: 'none',
+            boxShadow: 'var(--ys-card-shadow)',
+            borderRadius: '16px',
+            cornerShape: 'superellipse(1.5)',
+            padding: '6px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '2px',
+            zIndex: '1000',
+            minWidth: '208px',
+            overflow: 'hidden',
+            transformOrigin: 'top right',
+            opacity: '1',
+            transform: 'translateY(-4px) scale(0.96)',
+            transition: 'transform 140ms cubic-bezier(0.16, 1, 0.3, 1)',
         });
+
+        const menuInnerLight = document.createElement('div');
+        menuInnerLight.className = 'ys-glass-inner-light';
+        Object.assign(menuInnerLight.style, {
+            position: 'absolute',
+            inset: '0',
+            borderRadius: 'inherit',
+            pointerEvents: 'none',
+            background: 'var(--ys-card-inner-light)',
+            zIndex: '0',
+        });
+        menu.appendChild(menuInnerLight);
+
+        const appendMenuDivider = () => {
+            const sep = document.createElement('div');
+            Object.assign(sep.style, {
+                position: 'relative',
+                zIndex: '1',
+                height: '0',
+                borderTop: '0.5px solid var(--ys-divider)',
+                margin: '4px 8px',
+            });
+            menu.appendChild(sep);
+        };
+
+        const menuIcon = (name, fallback) => {
+            if (typeof ysKubaiMotionIconSvg === 'function') {
+                const motion = ysKubaiMotionIconSvg(name, 15);
+                if (motion) return motion;
+            }
+            return typeof ysKubaiIconSvg === 'function' ? ysKubaiIconSvg(name, 15) : fallback;
+        };
 
         // 统一的菜单项工厂函数
         const createItem = (icon, text, onClick, isToggle = false) => {
             const item = document.createElement('div');
             Object.assign(item.style, {
-                padding: '8px 12px', borderRadius: '6px', cursor: 'pointer',
-                display: 'flex', alignItems: 'center', transition: 'background 0.15s',
+                position: 'relative',
+                zIndex: '1',
+                padding: '8px 10px',
+                borderRadius: '10px',
+                cornerShape: 'superellipse(1.5)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '9px',
+                transition: 'background 0.14s ease',
                 whiteSpace: 'nowrap',
-                overflow: 'hidden'
+                overflow: 'hidden',
             });
-            item.innerHTML = `<span style="margin-right:8px;font-size:13px;flex-shrink:0;">${icon}</span><span style="font-size:12px;font-weight:600;color:var(--ys-text-title);white-space:nowrap;">${text}</span>`;
+            item.innerHTML = `<span style="width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--ys-text-secondary);">${icon}</span><span style="font-size:12.5px;font-weight:500;color:var(--ys-text-primary);white-space:nowrap;">${text}</span>`;
+            const motionSvg = item.querySelector('svg[data-ys-motion]');
+            if (motionSvg && typeof ysKubaiAttach === 'function') {
+                const spec = typeof ysKubaiMotionFx === 'function' ? ysKubaiMotionFx(motionSvg.getAttribute('data-ys-motion')) : null;
+                if (spec) motionSvg._ysMotion = ysKubaiAttach(motionSvg, spec);
+            }
+            const setMenuIconHover = (on) => {
+                if (motionSvg && motionSvg._ysMotion) motionSvg._ysMotion.hover(on);
+            };
 
-            item.addEventListener('mouseenter', () => item.style.background = 'var(--ys-settings-item-hover)');
-            item.addEventListener('mouseleave', () => item.style.background = 'transparent');
+            item.addEventListener('mouseenter', () => {
+                item.style.background = 'var(--ys-settings-item-hover)';
+                setMenuIconHover(true);
+            });
+            item.addEventListener('mouseleave', () => {
+                item.style.background = 'transparent';
+                setMenuIconHover(false);
+            });
             item.addEventListener('click', (ev) => {
                 ev.stopPropagation();
-                if (!isToggle) menu.remove();
+                if (!isToggle) closeSettingsMenu();
                 onClick(item);
             });
             return item;
@@ -612,12 +830,12 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
                 chrome.storage.local.set({ uiLanguage: englishEnabled ? 'en' : 'zh_CN' });
             }
             const languageSwitch = createSwitch(englishEnabled, ysT('menuEnglishMode'));
-            const languageItem = createItem('🌐', ysT('menuEnglishMode'), () => {
+            const languageItem = createItem(menuIcon('globe', ''), ysT('menuEnglishMode'), () => {
                 englishEnabled = !englishEnabled;
                 languageSwitch.sync(englishEnabled);
                 chrome.storage.local.set({ uiLanguage: englishEnabled ? 'en' : 'zh_CN' }, () => {
                     ysRefreshI18nFromStorage(() => {
-                        document.getElementById('ys-settings-dropdown')?.remove();
+                        closeSettingsMenu();
                         showSwitcher(switcherTabs, true, switcherCurrentWindowId);
                     });
                 });
@@ -625,22 +843,146 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
             languageItem.appendChild(languageSwitch.control);
             menu.appendChild(languageItem);
 
-            // 2. 深色模式：在当前菜单内直接切换
-            let darkModeEnabled = res.themeMode === 'dark';
-            const themeSwitch = createSwitch(darkModeEnabled, ysT('menuTheme'));
-            const themeItem = createItem('🌙', ysT('menuTheme'), () => {
-                darkModeEnabled = !darkModeEnabled;
-                const nextThemeMode = darkModeEnabled ? 'dark' : 'light';
-                chrome.storage.local.set({ themeMode: nextThemeMode });
-                if (typeof ysApplyDataThemeAttr === 'function') ysApplyDataThemeAttr(nextThemeMode);
-                else document.documentElement.setAttribute('data-ys-theme', nextThemeMode);
-                themeSwitch.sync(darkModeEnabled);
-            }, true);
-            themeItem.appendChild(themeSwitch.control);
-            menu.appendChild(themeItem);
+            // 2. 外观四档分段选择器：系统 / 自动 / 浅色 / 深色（默认自动）
+            let currentThemeMode = typeof ysNormalizeThemeMode === 'function'
+                ? ysNormalizeThemeMode(res.themeMode)
+                : 'auto';
+            const themeRow = document.createElement('div');
+            themeRow.className = 'ys-theme-picker-row';
+            const themeHead = document.createElement('div');
+            themeHead.className = 'ys-accent-picker-head';
+            const themeTitle = document.createElement('span');
+            themeTitle.className = 'ys-accent-picker-title';
+            themeTitle.innerHTML = `<span style="width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${menuIcon('moon', '')}</span><span></span>`;
+            themeTitle.querySelector('span:last-child').textContent = ysT('menuTheme');
+            const themeMoonSvg = themeTitle.querySelector('svg[data-ys-motion]');
+            if (themeMoonSvg && typeof ysKubaiAttach === 'function') {
+                const spec = typeof ysKubaiMotionFx === 'function' ? ysKubaiMotionFx('moon') : null;
+                if (spec) {
+                    const ctrl = ysKubaiAttach(themeMoonSvg, spec);
+                    themeRow.addEventListener('mouseenter', () => ctrl.hover(true));
+                    themeRow.addEventListener('mouseleave', () => ctrl.hover(false));
+                }
+            }
+            themeHead.appendChild(themeTitle);
+
+            const themeSeg = document.createElement('div');
+            themeSeg.className = 'ys-theme-segment';
+            themeSeg.setAttribute('role', 'radiogroup');
+            themeSeg.setAttribute('aria-label', ysT('menuTheme'));
+
+            const themeModes = [
+                { key: 'system', labelKey: 'themeSystem', titleKey: 'themeSystemDesc' },
+                { key: 'auto', labelKey: 'themeAuto', titleKey: 'themeAutoDesc' },
+                { key: 'light', labelKey: 'themeLight' },
+                { key: 'dark', labelKey: 'themeDark' },
+            ];
+
+            const syncThemeSeg = () => {
+                themeSeg.querySelectorAll('.ys-theme-seg-btn').forEach((btn) => {
+                    btn.setAttribute('aria-checked', String(btn.dataset.themeMode === currentThemeMode));
+                });
+            };
+
+            themeModes.forEach((m) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'ys-theme-seg-btn';
+                btn.dataset.themeMode = m.key;
+                btn.setAttribute('role', 'radio');
+                btn.textContent = ysT(m.labelKey);
+                if (m.titleKey) btn.title = ysT(m.titleKey);
+                btn.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    currentThemeMode = m.key;
+                    syncThemeSeg();
+                    chrome.storage.local.set({ themeMode: m.key });
+                    if (typeof ysApplyDataThemeAttr === 'function') ysApplyDataThemeAttr(m.key);
+                });
+                themeSeg.appendChild(btn);
+            });
+            syncThemeSeg();
+            chrome.storage.local.get({ themeMode: 'auto' }, (themeRes) => {
+                currentThemeMode = typeof ysNormalizeThemeMode === 'function'
+                    ? ysNormalizeThemeMode(themeRes.themeMode)
+                    : 'auto';
+                syncThemeSeg();
+            });
+            themeRow.append(themeHead, themeSeg);
+            menu.appendChild(themeRow);
+
+            // 2.5 主题色圆点选择：紧挨深色模式，点击实时预览且不收起菜单
+            const presets = typeof YS_ACCENT_PRESETS !== 'undefined' ? YS_ACCENT_PRESETS : [];
+            if (presets.length > 0) {
+                let currentAccent = typeof ysNormalizeAccentColor === 'function'
+                    ? ysNormalizeAccentColor(document.documentElement.getAttribute('data-ys-accent'))
+                    : 'blue';
+                const accentRow = document.createElement('div');
+                accentRow.className = 'ys-accent-picker-row';
+                const accentHead = document.createElement('div');
+                accentHead.className = 'ys-accent-picker-head';
+                const accentTitle = document.createElement('span');
+                accentTitle.className = 'ys-accent-picker-title';
+                accentTitle.innerHTML = `<span style="width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${menuIcon('paintbrush', '')}</span><span></span>`;
+                accentTitle.querySelector('span:last-child').textContent = ysT('menuAccentColor');
+                const paintSvg = accentTitle.querySelector('svg[data-ys-motion]');
+                if (paintSvg && typeof ysKubaiAttach === 'function') {
+                    const spec = typeof ysKubaiMotionFx === 'function' ? ysKubaiMotionFx('paintbrush') : null;
+                    if (spec) {
+                        const ctrl = ysKubaiAttach(paintSvg, spec);
+                        accentRow.addEventListener('mouseenter', () => ctrl.hover(true));
+                        accentRow.addEventListener('mouseleave', () => ctrl.hover(false));
+                    }
+                }
+                const accentValue = document.createElement('span');
+                accentValue.className = 'ys-accent-picker-value';
+                accentHead.append(accentTitle, accentValue);
+
+                const swatches = document.createElement('div');
+                swatches.className = 'ys-accent-swatches';
+                swatches.setAttribute('role', 'radiogroup');
+                swatches.setAttribute('aria-label', ysT('menuAccentColor'));
+
+                const syncDots = () => {
+                    swatches.querySelectorAll('.ys-accent-dot').forEach((dot) => {
+                        dot.setAttribute('aria-checked', String(dot.dataset.accent === currentAccent));
+                    });
+                    const activePreset = presets.find((p) => p.key === currentAccent) || presets[0];
+                    if (activePreset) accentValue.textContent = ysT(activePreset.labelKey);
+                };
+
+                presets.forEach((p) => {
+                    const dot = document.createElement('button');
+                    dot.type = 'button';
+                    dot.className = 'ys-accent-dot';
+                    dot.dataset.accent = p.key;
+                    dot.setAttribute('role', 'radio');
+                    dot.setAttribute('aria-label', ysT(p.labelKey));
+                    dot.title = ysT(p.labelKey);
+                    dot.style.background = p.swatch;
+                    dot.addEventListener('click', (ev) => {
+                        ev.stopPropagation();
+                        currentAccent = p.key;
+                        syncDots();
+                        if (typeof ysApplyDataAccentAttr === 'function') ysApplyDataAccentAttr(p.key);
+                        chrome.storage.local.set({ accentColor: p.key });
+                    });
+                    swatches.appendChild(dot);
+                });
+                syncDots();
+                chrome.storage.local.get({ accentColor: 'blue' }, (accentRes) => {
+                    currentAccent = typeof ysNormalizeAccentColor === 'function'
+                        ? ysNormalizeAccentColor(accentRes.accentColor)
+                        : 'blue';
+                    syncDots();
+                });
+                accentRow.append(accentHead, swatches);
+                menu.appendChild(accentRow);
+            }
+            appendMenuDivider();
 
             // 3. 修饰键设置
-            menu.appendChild(createItem('⌨️', ysT('menuModifierKeys'), showModifierSettingsModal));
+            menu.appendChild(createItem(menuIcon('keyboard', ''), ysT('menuModifierKeys'), showModifierSettingsModal));
 
             // 统计浮窗暂时停用：保留原开关逻辑，后续需要时可直接恢复入口。
             const isEnabled = res.showFloatingWidget !== false;
@@ -663,7 +1005,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
             // menu.appendChild(floatToggle);
 
             // 5. 自定义 AI 分组规则
-            menu.appendChild(createItem('🧩', ysT('menuCustomRules'), () => {
+            menu.appendChild(createItem(menuIcon('sliders', ''), ysT('menuCustomRules'), () => {
                 if (typeof showYsCustomGroupingRulesModal === 'function') {
                     showYsCustomGroupingRulesModal();
                 } else {
@@ -672,10 +1014,12 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
             }));
 
             // 6. API Key 设置
-            menu.appendChild(createItem('🔑', ysT('menuApiKey'), showApiKeyModal));
+            menu.appendChild(createItem(menuIcon('key-round', ''), ysT('menuApiKey'), showApiKeyModal));
+            appendMenuDivider();
 
             // 7. 使用指引（手动呼出，不写永久消除标记）
-            menu.appendChild(createItem('📖', ysT('menuOnboarding'), () => {
+            menu.appendChild(createItem(menuIcon('book-open', ''), ysT('menuOnboarding'), () => {
+                mountPinDragGuide(false);
                 if (document.getElementById('ys-onboarding')) return;
                 if (typeof showYsOnboarding !== 'function') return;
                 const mk = typeof modifierKey !== 'undefined' ? modifierKey : 'meta';
@@ -686,7 +1030,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
             }));
 
             // 8. 主动呼出好评/反馈弹窗
-            menu.appendChild(createItem('👏', ysT('menuRateExtension'), () => {
+            menu.appendChild(createItem(menuIcon('thumbs-up', ''), ysT('menuRateExtension'), () => {
                 const flyoutId = 'ys-feedback-flyout';
                 if (typeof renderFeedbackFlyout === 'function') {
                     if (document.getElementById(flyoutId)) return;
@@ -698,21 +1042,27 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
 
         });
 
-        document.getElementById('ys-top-actions').appendChild(menu);
+        overlay.appendChild(menu);
+        requestAnimationFrame(() => {
+            if (menu.isConnected) menu.style.transform = 'translateY(0) scale(1)';
+        });
 
         // 点击外部关闭菜单
-        const closeMenu = (ev) => {
+        closeMenu = (ev) => {
             if (!menu.contains(ev.target) && ev.target.closest('#ys-main-settings-btn') === null) {
-                menu.remove();
-                document.removeEventListener('click', closeMenu);
+                closeSettingsMenu();
             }
         };
-        setTimeout(() => document.addEventListener('click', closeMenu), 0);
+        setTimeout(() => {
+            if (menu.isConnected && closeMenu) document.addEventListener('click', closeMenu);
+        }, 0);
     });
 
     const listContainer = document.createElement('div');
     listContainer.id = 'ys-switcher-list';
     Object.assign(listContainer.style, {
+        position:   'relative',
+        zIndex:     '1',
         overflowY:  'auto',
         overflowX:  'hidden',
         padding:    '0 20px',
@@ -722,6 +1072,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
         display:    'flex',
         flexDirection: 'column',
         gap:        '0',
+        contain:    'layout style',
     });
 
     // ─── 事件委托：所有 tab 行的 hover/click/关闭，统一在 listContainer 上处理 ───
@@ -963,11 +1314,12 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
         });
     }
 
-    // 系统保留的「收纳盒/兜底」组名（零碎浏览/未分组/Misc），不作为 pill 展示，归入「其他」。
+    // 系统保留的收纳组和兜底分类归入「其他」。
     // 与 background 侧 bg-ai-network.js:isReservedTopic 对齐。
     function _isReservedCategory(name) {
         const t = String(name || '').trim();
         if (!t) return true;
+        if (/^(其他标签|other tabs)$/i.test(t)) return true;
         if (/零碎浏览|未分组|未分类/.test(t)) return true;
         if (/\bmisc(ellaneous)?\b/i.test(t)) return true;
         return false;
@@ -1061,19 +1413,19 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
                 // 空槽：在 slot 上叠加 hover 色，不会触发合成（slot 永不 transform）
                 const iconEl = slotEl.children[0];
                 if (matched) {
-                    slotEl.style.background = 'rgba(120,180,255,0.16)';
-                    slotEl.style.boxShadow  = 'inset 0 0 0 1px rgba(120,180,255,0.30), 0 8px 30px rgba(120,180,255,0.08)';
+                    slotEl.style.background = 'var(--ys-accent-bg)';
+                    slotEl.style.boxShadow  = 'var(--ys-card-shadow), inset 0 0 0 1px var(--ys-accent-hover)';
                     if (iconEl) iconEl.style.opacity = '0.85';
                 } else {
-                    slotEl.style.background = 'var(--ys-search-bg)';
-                    slotEl.style.boxShadow  = 'inset 0 0 0 1px rgba(255,255,255,0.16)';
-                    if (iconEl) iconEl.style.opacity = '0.28';
+                    slotEl.style.background = 'var(--ys-card-bg)';
+                    slotEl.style.boxShadow  = 'var(--ys-card-shadow)';
+                    if (iconEl) iconEl.style.opacity = '0.32';
                 }
             } else {
                 // 填充槽：描边层在 wrapper 内、slot 同级；切换 borderColor 即贴边描边
                 const outlineEl = wrapper.querySelector('.ys-slot-outline');
-                if (outlineEl) outlineEl.style.borderColor = matched ? 'rgba(120,180,255,0.55)' : 'transparent';
-                slotEl.style.boxShadow = '0 4px 20px rgba(0,0,0,0.16), 0 1px 5px rgba(0,0,0,0.08)';
+                if (outlineEl) outlineEl.style.borderColor = matched ? 'var(--ys-accent-hover)' : 'transparent';
+                slotEl.style.boxShadow = 'var(--ys-card-shadow)';
             }
         }
     }
@@ -1083,6 +1435,73 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
         renderPinnedCol();
         chrome.storage.local.set({ [YS_PINNED_KEY]: { slots: pinnedSlots, side: pinnedSide } });
         ysSendToBg({ action: 'track_event', feature: data ? 'pin_to_dock' : 'unpin_from_dock' }, { maxRetries: 1 }, () => {});
+        if (data) hidePinDragGuide(true);
+    }
+
+    const YS_PIN_GUIDE_SEEN_KEY = 'ysPinDragGuideSeen';
+
+    function hidePinDragGuide(markSeen = false) {
+        if (markSeen) {
+            chrome.storage.local.set({ [YS_PIN_GUIDE_SEEN_KEY]: true });
+        }
+        const guide = document.getElementById('ys-pin-drag-guide');
+        if (!guide) return;
+        guide.classList.remove('ys-guide-in');
+        setTimeout(() => {
+            if (guide.isConnected) guide.remove();
+        }, 240);
+    }
+
+    function mountPinDragGuide(persistOnDismiss = true) {
+        if (!overlay.isConnected || !switcherVisible) return;
+        if (document.getElementById('ys-pin-drag-guide')) return;
+
+        const guide = document.createElement('div');
+        guide.id = 'ys-pin-drag-guide';
+        guide.innerHTML = `
+          <div class="ys-pin-demo" aria-hidden="true">
+            <div class="ys-pin-demo-slot ys-pin-demo-slot-left"></div>
+            <div class="ys-pin-demo-card">
+              <div class="ys-pin-demo-line" style="width:100%;"></div>
+              <div class="ys-pin-demo-line" style="width:68%;"></div>
+            </div>
+            <div class="ys-pin-demo-slot ys-pin-demo-slot-right"></div>
+            <div class="ys-pin-demo-chip">
+              <svg viewBox="0 0 6 8" width="5" height="7" fill="none"><path d="M4.2 1.5L1.8 4L4.2 6.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <svg viewBox="0 0 6 8" width="5" height="7" fill="none"><path d="M1.8 1.5L4.2 4L1.8 6.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+          <span class="ys-pin-guide-text"></span>
+          <button type="button" class="ys-pin-guide-dismiss"></button>
+        `;
+        guide.querySelector('.ys-pin-guide-text').textContent = ysT('pinDragGuideText');
+        const dismissBtn = guide.querySelector('.ys-pin-guide-dismiss');
+        dismissBtn.textContent = ysT('pinDragGuideDismiss');
+        guide.addEventListener('mousedown', (ev) => ev.stopPropagation());
+        dismissBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            hidePinDragGuide(persistOnDismiss);
+        });
+        overlay.appendChild(guide);
+        setTimeout(() => {
+            if (guide.isConnected && switcherVisible) guide.classList.add('ys-guide-in');
+        }, persistOnDismiss ? 260 : 40);
+    }
+
+    window.__ysShowPinDragGuide = (persist = false) => mountPinDragGuide(persist);
+
+    function maybeShowPinDragGuide() {
+        if (document.getElementById('ys-onboarding')) {
+            mountPinDragGuide(false);
+            return;
+        }
+        if (isRefresh || !tabs || tabs.length === 0) return;
+        if (pinnedSlots.some((s) => s)) return;
+        chrome.storage.local.get({ [YS_PIN_GUIDE_SEEN_KEY]: false }, (res) => {
+            if (res && res[YS_PIN_GUIDE_SEEN_KEY]) return;
+            if (dragState || pinnedSlots.some((s) => s)) return;
+            mountPinDragGuide(true);
+        });
     }
 
     function renderPinnedCol() {
@@ -1125,14 +1544,20 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
         if (data) slot.dataset.pinnedData = '1';
         slot.classList.add('ys-pinned-slot');
         Object.assign(slot.style, {
-            width:        '100%',
-            height:       '100%',
-            borderRadius: '14px',
-            boxSizing:    'border-box',
-            overflow:     'hidden',
-            userSelect:   'none',
-            position:     'relative',
-            outline:      'none',
+            width:                '100%',
+            height:               '100%',
+            borderRadius:         '18px',
+            cornerShape:          'superellipse(1.5)',
+            boxSizing:            'border-box',
+            overflow:             'hidden',
+            userSelect:           'none',
+            position:             'relative',
+            outline:              'none',
+            border:               'none',
+            background:           'var(--ys-card-bg)',
+            backdropFilter:       'var(--ys-glass-filter)',
+            WebkitBackdropFilter: 'var(--ys-glass-filter)',
+            boxShadow:            'var(--ys-card-shadow)',
             WebkitTapHighlightColor: 'transparent',
             transition:   'background 0.22s cubic-bezier(0.16,1,0.3,1), box-shadow 0.22s cubic-bezier(0.16,1,0.3,1)',
         });
@@ -1145,12 +1570,12 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
                 justifyContent: 'center',
                 gap:            '8px',
                 cursor:         'default',
-                background:     'var(--ys-search-bg)',
-                boxShadow:      'inset 0 0 0 1px rgba(255,255,255,0.16)',
             });
             const icon = document.createElement('div');
-            icon.textContent = '📌';
-            icon.style.cssText = 'font-size:20px;opacity:0.28;line-height:1;flex-shrink:0;transition:opacity 0.22s cubic-bezier(0.16,1,0.3,1);';
+            if (typeof ysKubaiIconSvg === 'function') {
+                icon.innerHTML = ysKubaiIconSvg('pin', 18);
+            }
+            icon.style.cssText = 'opacity:0.32;line-height:1;flex-shrink:0;color:var(--ys-text-secondary);display:flex;align-items:center;justify-content:center;transition:opacity 0.22s cubic-bezier(0.16,1,0.3,1);';
             const hint = document.createElement('div');
             hint.textContent = ysT('pinnedSlotHint') || 'Drop to Pin';
             Object.assign(hint.style, {
@@ -1165,22 +1590,17 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
             slot.appendChild(hint);
         } else {
             Object.assign(slot.style, {
-                display:              'flex',
-                flexDirection:        'column',
-                cursor:               'pointer',
-                border:               '1px solid rgba(255,255,255,0.18)',
-                background:           'var(--ys-card-bg)',
-                backdropFilter:       'saturate(180%) blur(30px)',
-                WebkitBackdropFilter: 'saturate(180%) blur(30px)',
-                boxShadow:            '0 4px 20px rgba(0,0,0,0.16), 0 1px 5px rgba(0,0,0,0.08)',
+                display:       'flex',
+                flexDirection: 'column',
+                cursor:        'pointer',
             });
 
             // ── 顶栏：仿浏览器 ──
             const topBar = document.createElement('div');
             Object.assign(topBar.style, {
                 padding:      '7px 11px',
-                background:   'var(--ys-search-bg)',
-                borderBottom: '1px solid var(--ys-divider)',
+                background:   'transparent',
+                borderBottom: '0.5px solid var(--ys-divider)',
                 display:      'flex',
                 alignItems:   'center',
                 gap:          '6px',
@@ -1280,16 +1700,11 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
             const _resolvedLabel = data.pageLabel ? ysResolveDisplayedPageLabel(data.pageLabel) : '';
             if (_resolvedLabel) {
                 const topicTag = document.createElement('div');
+                topicTag.className = 'ys-page-label';
                 topicTag.textContent = _resolvedLabel;
                 Object.assign(topicTag.style, {
                     marginTop:    '5px',
-                    padding:      '2px 8px',
-                    borderRadius: '20px',
                     fontSize:     '9px',
-                    fontWeight:   '500',
-                    color:        'var(--ys-ai-text)',
-                    background:   'var(--ys-ai-bg)',
-                    border:       '1px solid var(--ys-ai-border)',
                     whiteSpace:   'nowrap',
                     overflow:     'hidden',
                     textOverflow: 'ellipsis',
@@ -1340,6 +1755,11 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
                 const startX = e.clientX;
                 const startY = e.clientY;
                 let floatEl  = null;
+                const setSlotContentDimmed = (dimmed) => {
+                    Array.from(slot.children).forEach((child) => {
+                        child.style.opacity = dimmed ? '0.35' : '';
+                    });
+                };
 
                 const onSlotMove = (me) => {
                     const dx = me.clientX - startX;
@@ -1354,7 +1774,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
                         floatEl.style.transform = 'rotate(-1.5deg) scale(1.04)';
                         document.body.appendChild(floatEl);
                         requestAnimationFrame(() => { if (floatEl) floatEl.style.opacity = '1'; });
-                        wrapper.style.opacity = '0.4';
+                        setSlotContentDimmed(true);
                     }
                     floatEl.style.left = `${me.clientX - 90}px`;
                     floatEl.style.top  = `${me.clientY - 30}px`;
@@ -1367,7 +1787,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
                     highlightPinnedTarget(null);
 
                     if (!isDragging) {
-                        wrapper.style.opacity = '';
+                        setSlotContentDimmed(false);
                         if (floatEl) { floatEl.remove(); floatEl = null; }
                         if (data.tabId) {
                             hideSwitcher();
@@ -1398,7 +1818,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
                         // 目标槽微光响应：描边层贴边亮一下再恢复
                         const targetOutlineEl = targetWrapper.querySelector('.ys-slot-outline');
                         if (targetOutlineEl) {
-                            targetOutlineEl.style.borderColor = 'rgba(120,180,255,0.55)';
+                            targetOutlineEl.style.borderColor = 'var(--ys-accent-hover)';
                             setTimeout(() => { targetOutlineEl.style.borderColor = 'transparent'; }, 260);
                         }
 
@@ -1406,7 +1826,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
                             if (_f && _f.parentNode) _f.remove();
 
                             // ── FLIP Step 1: 记录旧位置 ──
-                            wrapper.style.opacity = '';
+                            setSlotContentDimmed(false);
                             const oldRects = [];
                             for (let i = 0; i < pinnedCol.children.length; i++) {
                                 oldRects.push(pinnedCol.children[i].getBoundingClientRect());
@@ -1438,7 +1858,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
                         }, 380);
                     } else if (!targetInfo) {
                         // 拖出删除：垃圾桶动画——缩小旋转后消失
-                        wrapper.style.opacity = '';
+                        setSlotContentDimmed(false);
                         if (floatEl) {
                             floatEl.style.transition = 'transform 0.3s cubic-bezier(0.55, 0, 1, 1), opacity 0.22s ease 0.08s';
                             floatEl.style.transform  = 'translate(0, 28px) scale(0.05) rotate(8deg)';
@@ -1450,7 +1870,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
                         if (!pinnedSlots.some(s => s) && !isDragShowingPinnedCol) hidePinnedCol();
                     } else {
                         // 放回原位：普通淡出
-                        wrapper.style.opacity = '';
+                        setSlotContentDimmed(false);
                         if (floatEl) {
                             floatEl.style.opacity = '0';
                             const _f = floatEl; floatEl = null;
@@ -1656,6 +2076,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
             if (dx * dx + dy * dy < 25) return; // 5px 阈值
 
             // 达到阈值，正式开始拖拽
+            hidePinDragGuide(false);
             const { tab, originEl } = dragPending;
             const floatEl = createDragThumbnail(tab);
             floatEl.style.left = `${e.clientX - 90}px`;
@@ -1795,7 +2216,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
                 // 目标槽微光响应
                 const targetSlotEl = targetWrapper.firstElementChild;
                 if (targetSlotEl) {
-                    targetSlotEl.style.boxShadow = 'inset 0 0 0 2px rgba(120,180,255,0.40), 0 8px 30px rgba(120,180,255,0.10)';
+                    targetSlotEl.style.boxShadow = 'inset 0 0 0 2px var(--ys-accent-hover), 0 8px 30px var(--ys-accent-glow)';
                     setTimeout(() => { targetSlotEl.style.boxShadow = ''; }, 260);
                 }
 
@@ -1855,9 +2276,11 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
 
     const footer = document.createElement('div');
     Object.assign(footer.style, {
+        position: 'relative',
+        zIndex: '1',
         padding: '12px 20px',
         background: 'var(--ys-footer-bg)',
-        borderTop: '1px solid var(--ys-divider)',
+        borderTop: '0.5px solid var(--ys-divider)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -1925,10 +2348,15 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
             const modRaw = MOD_LABELS[modifierKey] || '';
             const modParts = String(modRaw).split(/\s+/);
             const modLabel = modParts.length > 1 ? modParts[modParts.length - 1] : modRaw;
-            hint.textContent = ysT('footerQuickSwitch', [modLabel]);
+            const rawQuick = ysT('footerQuickSwitch', [modLabel]);
+            const modEsc = ysEscapeHtml(modLabel);
+            const actionText = ysEscapeHtml(rawQuick.replace(`${modLabel} + E`, '').trim());
+            hint.innerHTML = `<kbd class="ys-kbd">${modEsc}</kbd><span class="ys-kbd-plus">+</span><kbd class="ys-kbd">E</kbd><span style="margin-left:4px;">${actionText}</span>`;
             Object.assign(hint.style, {
+                display: 'inline-flex',
+                alignItems: 'center',
                 fontSize: '11px',
-                color: 'var(--ys-accent)',
+                color: 'var(--ys-accent-text)',
                 fontWeight: '600',
                 paddingLeft: '8px',
                 whiteSpace: 'nowrap',
@@ -1950,19 +2378,18 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
     // 单列置顶槽（默认隐藏，拖拽时出现）
     // ── 置顶列：绝对定位，紧贴主面板，淡入 + 解模糊 + 微滑 ───────────────────────
     pinnedCol = document.createElement('div');
+    pinnedCol.id = 'ys-pinned-col';
     Object.assign(pinnedCol.style, {
         position:        'absolute',
         top:             '50%',
+        zIndex:          '1',
         display:         'none',
         flexDirection:   'column',
         justifyContent:  'space-between',
         flexShrink:      '0',
         padding:         '0 6px',
         boxSizing:       'border-box',
-        opacity:         '0',
-        filter:          'blur(12px)',
         transform:       'translateY(-50%)',
-        willChange:      'opacity, filter, transform',
         pointerEvents:   'none',
     });
 
@@ -2011,14 +2438,12 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
         slots.forEach((slot, i) => {
             const delay = 30 + i * 20;
             slot.style.transition = 'none';
-            slot.style.opacity    = '0';
-            slot.style.transform  = 'translateY(6px)';
-            slot.style.filter     = 'blur(4px)';
-            slot.getBoundingClientRect();
-            slot.style.transition = `transform 220ms ${APPLE_EASE} ${delay}ms, opacity 280ms ${APPLE_EASE} ${delay}ms, filter 320ms ${APPLE_EASE} ${delay}ms`;
             slot.style.opacity    = '1';
+            slot.style.filter     = 'none';
+            slot.style.transform  = 'translateY(6px)';
+            slot.getBoundingClientRect();
+            slot.style.transition = `transform 220ms ${APPLE_EASE} ${delay}ms`;
             slot.style.transform  = 'translateY(0)';
-            slot.style.filter     = 'blur(0)';
         });
     }
 
@@ -2033,65 +2458,60 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
         // 主面板：朝远离 dock 的方向轻移 + 扩张宽度（让出空间，而不是被推开）
         const cardX = side === 'left' ? CARD_SHIFT : -CARD_SHIFT;
         if (animate) {
-            card.style.transition = `transform 260ms ${APPLE_EASE}, opacity 340ms ${APPLE_EASE}, width ${SHOW_DURATION}ms ${APPLE_EASE}, background 0.3s ease, box-shadow 0.3s ease`;
+            card.style.transition = `transform 260ms ${APPLE_EASE}, width 260ms ${APPLE_EASE}, background 0.3s ease, box-shadow 0.3s ease`;
         }
         card.style.opacity   = '1';
         card.style.transform = `translate(${cardX}px, 0)`;
         card.style.width     = CARD_WIDTH_EXPANDED + 'px';
 
+        // 入场保持 opacity: 1 与 filter: none，确保子槽 backdrop-filter 首帧即生效
+        pinnedCol.style.filter = 'none';
+        pinnedCol.style.opacity = '1';
+
         if (!animate) {
-            // 即时到位，无入场动画
             pinnedCol.style.display       = 'flex';
             pinnedCol.style.transition    = 'none';
-            pinnedCol.style.opacity       = '1';
-            pinnedCol.style.filter        = 'blur(0)';
-            pinnedCol.style.transform     = 'translateY(-50%) translate(0, 0)';
+            pinnedCol.style.transform     = 'translateY(-50%) translate(0, 0) scale(1)';
             pinnedCol.style.pointerEvents = 'auto';
             return;
         }
 
-        // dock 入场：opacity + translateX + blur，比主面板晚 DOCK_DELAY
         if (wasHidden || sideChanged) {
-            const slideFrom = side === 'left' ? -DOCK_SLIDE : DOCK_SLIDE;
+            const slideFrom = side === 'left' ? -14 : 14;
             pinnedCol.style.display    = 'flex';
             pinnedCol.style.transition = 'none';
-            pinnedCol.style.opacity    = '0';
-            pinnedCol.style.filter     = 'blur(6px)';
-            pinnedCol.style.transform  = `translateY(-50%) translate(${slideFrom}px, 0)`;
+            pinnedCol.style.transform  = `translateY(-50%) translate(${slideFrom}px, 0) scale(0.96)`;
             pinnedCol.getBoundingClientRect();
+            staggerSlotsIn();
         }
 
-        setTimeout(() => {
-            pinnedCol.style.transition    = `transform 260ms ${APPLE_EASE}, opacity 340ms ${APPLE_EASE}, filter 380ms ${APPLE_EASE}`;
-            pinnedCol.style.opacity       = '1';
-            pinnedCol.style.filter        = 'blur(0)';
-            pinnedCol.style.transform     = 'translateY(-50%) translate(0, 0)';
+        requestAnimationFrame(() => {
+            pinnedCol.style.transition    = `transform 260ms ${APPLE_EASE}`;
+            pinnedCol.style.transform     = 'translateY(-50%) translate(0, 0) scale(1)';
             pinnedCol.style.pointerEvents = 'auto';
-        }, wasHidden || sideChanged ? DOCK_DELAY : 0);
-
-        if (wasHidden || sideChanged) staggerSlotsIn();
+        });
     }
 
     function hidePinnedCol() {
         if (_pinnedHideTimer) { clearTimeout(_pinnedHideTimer); _pinnedHideTimer = null; }
 
-        // dock 和主面板一起退场（分速：transform 最快，opacity 中间，blur 最慢）
-        const slideTo = pinnedSide === 'left' ? -DOCK_SLIDE : DOCK_SLIDE;
-        pinnedCol.style.transition    = `transform 220ms ${APPLE_EASE}, opacity 280ms ${APPLE_EASE}, filter 320ms ${APPLE_EASE}`;
+        const slideTo = pinnedSide === 'left' ? -14 : 14;
+        pinnedCol.style.transition    = `transform 200ms ${APPLE_EASE}, opacity 180ms ease`;
         pinnedCol.style.opacity       = '0';
-        pinnedCol.style.filter        = 'blur(6px)';
-        pinnedCol.style.transform     = `translateY(-50%) translate(${slideTo}px, 0)`;
+        pinnedCol.style.transform     = `translateY(-50%) translate(${slideTo}px, 0) scale(0.95)`;
         pinnedCol.style.pointerEvents = 'none';
 
-        card.style.transition = `transform 220ms ${APPLE_EASE}, opacity 280ms ${APPLE_EASE}, width ${HIDE_DURATION}ms ${APPLE_EASE}, background 0.3s ease, box-shadow 0.3s ease`;
+        card.style.transition = `transform 240ms ${APPLE_EASE}, width 240ms ${APPLE_EASE}, background 0.3s ease, box-shadow 0.3s ease`;
         card.style.opacity   = '1';
         card.style.transform = 'translate(0, 0)';
         card.style.width     = CARD_WIDTH_BASE + 'px';
 
         _pinnedHideTimer = setTimeout(() => {
             pinnedCol.style.display = 'none';
+            pinnedCol.style.opacity = '1';
+            pinnedCol.style.transform = 'translateY(-50%) translate(0, 0) scale(1)';
             _pinnedHideTimer = null;
-        }, HIDE_DURATION);
+        }, 240);
     }
 
     overlay.appendChild(card);
@@ -2145,6 +2565,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
         renderPinnedCol();
         // 有任意置顶数据则一直展示；无数据保持隐藏，仅拖拽时临时出现
         if (pinnedSlots.some(s => s)) showPinnedColOnSide(pinnedSide, false);
+        maybeShowPinDragGuide();
     });
 
     let lockedCardMinHeight = '';
@@ -2154,23 +2575,6 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
     const webSearchHint = document.getElementById('ys-web-search-hint');
     const webModeWord = document.getElementById('ys-web-mode-word');
     const webModeHighlight = document.getElementById('ys-web-mode-highlight');
-    let webModeWordPulseAnim = null;
-    const ensureWebModeWordPulse = () => {
-        if (!webModeHighlight || webModeWordPulseAnim) return;
-        webModeWordPulseAnim = webModeHighlight.animate(
-            [
-                { opacity: 0.78 },
-                { opacity: 0.95 },
-            ],
-            {
-                duration: 2400,
-                iterations: Infinity,
-                direction: 'alternate',
-                easing: 'ease-in-out',
-            }
-        );
-    };
-    ensureWebModeWordPulse();
     const applyListModeUi = () => {
         const listContainerEl = document.getElementById('ys-switcher-list');
         if (!listContainerEl) return;
@@ -2187,7 +2591,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
         ysSendToBg({ action: 'search_web', keyword }, {}, (res, err) => {
             if (err || !res || !res.success) {
                 const errMsg = (res && res.error) ? String(res.error) : (err || ysT('errorWebSearchFailed'));
-                showCustomToast(`⚠️ ${errMsg}`, 2600);
+                showCustomToast(errMsg, 2600, 'triangle-alert');
                 return;
             }
             hideSwitcher();
@@ -2257,6 +2661,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
         searchInput.value = preservedKeyword;
         applySearchModeUi();
         searchInput.addEventListener('input', (e) => {
+            if (String(e.target.value || '').trim()) hidePinDragGuide(false);
             if (webSearchHint && !mode.isWebSearchMode) {
                 webSearchHint.style.opacity = String(e.target.value || '').trim() ? '0' : '1';
             }
@@ -2270,7 +2675,7 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
             }
             invalidateAiSearch();
             switcherSelIdx = 0;
-            renderList(e.target.value, { restoreScroll: false, preferActive: false, animate: true });
+            renderList(e.target.value, { restoreScroll: false, preferActive: false, animate: false });
         });
         searchInput.addEventListener('keydown', (e) => {
             if (e.key === 'Tab') {
@@ -2344,15 +2749,11 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
         });
         searchInput.addEventListener('focus', () => {
             if (!searchBarWrapper) return;
-            searchBarWrapper.style.background = 'var(--ys-search-focus-bg)';
-            searchBarWrapper.style.borderColor = 'var(--ys-search-focus-border)';
-            searchBarWrapper.style.boxShadow = 'var(--ys-search-focus-shadow)';
+            searchBarWrapper.style.borderBottomColor = 'var(--ys-search-focus-border)';
         });
         searchInput.addEventListener('blur', () => {
             if (!searchBarWrapper) return;
-            searchBarWrapper.style.background = 'var(--ys-search-bg)';
-            searchBarWrapper.style.borderColor = 'var(--ys-search-border)';
-            searchBarWrapper.style.boxShadow = 'var(--ys-search-shadow)';
+            searchBarWrapper.style.borderBottomColor = 'var(--ys-divider)';
         });
     }
 
@@ -2467,25 +2868,40 @@ function showSwitcher(tabs, isRefresh = false, currentWindowId = null) {
         scrollTop: savedScrollTop,
     });
 
-    // 双 rAF：第一帧让浏览器绘制初始态（opacity:0, blur, translateY），
-    // 第二帧才触发 transition，保证动画一定生效
-    requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-            overlay.style.opacity = '1';
-            const hasDockData = pinnedSlots.some(s => s);
-            const initialShiftX = hasDockData
-                ? (pinnedSide === 'left' ? CARD_SHIFT : -CARD_SHIFT)
-                : 0;
-            card.style.opacity   = '1';
-            card.style.transform = `translate(${initialShiftX}px, 0)`;
-            if (hasDockData) card.style.width = CARD_WIDTH_EXPANDED + 'px';
-            lockedCardMinHeight = card.offsetHeight + 'px';
-            card.style.minHeight = lockedCardMinHeight;
-            setTimeout(() => {
-                if (searchInput) searchInput.focus();
-            }, 50);
-        });
-    });
+    const applyEnterFrame = () => {
+        const hasDockData = pinnedSlots.some(s => s);
+        const initialShiftX = hasDockData
+            ? (pinnedSide === 'left' ? CARD_SHIFT : -CARD_SHIFT)
+            : 0;
+        if (hasDockData) {
+            card.style.width = CARD_WIDTH_EXPANDED + 'px';
+        }
+        backdropLayer.style.opacity = '1';
+        card.style.transform = `translate(${initialShiftX}px, 0) scale(1)`;
+        lockedCardMinHeight = card.offsetHeight + 'px';
+        card.style.minHeight = lockedCardMinHeight;
+        setTimeout(() => {
+            if (searchInput) searchInput.focus();
+        }, 20);
+    };
+
+    if (isRefresh) {
+        applyEnterFrame();
+    } else {
+        const hasDockData = pinnedSlots.some(s => s);
+        if (hasDockData) {
+            const initialShiftX = pinnedSide === 'left' ? CARD_SHIFT : -CARD_SHIFT;
+            const prevT = card.style.transition;
+            card.style.transition = 'none';
+            card.style.width = CARD_WIDTH_EXPANDED + 'px';
+            card.style.transform = `translate(${initialShiftX}px, 6px) scale(0.975)`;
+            card.getBoundingClientRect();
+            card.style.transition = prevT;
+        } else {
+            card.getBoundingClientRect();
+        }
+        requestAnimationFrame(applyEnterFrame);
+    }
 
     const tabsForAi = tabs.map((t) => ({ id: t.id, title: t.title || '', url: t.url || '' }));
     const applyAiSnapshotToView = (res) => {

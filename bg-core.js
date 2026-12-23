@@ -1,15 +1,71 @@
 // bg-core.js — 标签轨迹、favicon 缓存、设备 UUID（由 background.js importScripts 加载）
 // ─── 全局标签页轨迹（Mod+E 切回「上一个看过的」标签页，可跨窗口） ───
-const globalTabHistory = { current: null, last: null };
+const TAB_HISTORY_MAX_ENTRIES = 20;
+const globalTabHistory = { stack: [], current: null, last: null };
 const TAB_HISTORY_STORAGE_KEY = 'globalTabHistoryV1';
 let tabHistoryReadyResolve;
 const tabHistoryReady = new Promise((resolve) => {
     tabHistoryReadyResolve = resolve;
 });
+let tabHistoryQueue = Promise.resolve();
+let windowFocusTimer = null;
+let programmaticSwitchGuard = null;
+let lastSwitchTrigger = { source: '', at: 0 };
+
+function enqueueTabHistoryTask(fn) {
+    const next = tabHistoryQueue.then(fn, fn);
+    tabHistoryQueue = next.catch(() => {});
+    return next;
+}
+
+function callChromeAsync(fn, ...args) {
+    return new Promise((resolve, reject) => {
+        let settled = false;
+        const done = (res) => {
+            if (settled) return;
+            settled = true;
+            if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.lastError) {
+                reject(new Error(chrome.runtime.lastError.message || String(chrome.runtime.lastError)));
+            } else {
+                resolve(res);
+            }
+        };
+        try {
+            const ret = fn(...args, done);
+            if (ret && typeof ret.then === 'function') {
+                ret.then(
+                    (val) => {
+                        if (!settled) {
+                            settled = true;
+                            resolve(val);
+                        }
+                    },
+                    (err) => {
+                        if (!settled) {
+                            settled = true;
+                            reject(err);
+                        }
+                    },
+                );
+            }
+        } catch (err) {
+            if (!settled) {
+                settled = true;
+                reject(err);
+            }
+        }
+    });
+}
+
+function syncGlobalTabHistoryPointers() {
+    globalTabHistory.current = globalTabHistory.stack[0] || null;
+    globalTabHistory.last = globalTabHistory.stack[1] || null;
+}
 
 function normalizeHistoryItem(item) {
     if (!item || typeof item !== 'object') return null;
-    const tabId = Number(item.tabId);
+    const rawId = item.tabId != null ? item.tabId : item.id;
+    const tabId = Number(rawId);
     const windowId = Number(item.windowId);
     if (!Number.isFinite(tabId) || !Number.isFinite(windowId)) return null;
     return {
@@ -21,14 +77,70 @@ function normalizeHistoryItem(item) {
     };
 }
 
+function upsertTabHistoryItem(item) {
+    if (!item) return false;
+    const head = globalTabHistory.stack[0];
+    if (head && head.tabId === item.tabId) {
+        const changed =
+            head.windowId !== item.windowId ||
+            head.title !== item.title ||
+            head.url !== item.url ||
+            head.favIconUrl !== item.favIconUrl;
+        globalTabHistory.stack[0] = item;
+        syncGlobalTabHistoryPointers();
+        return changed;
+    }
+    const filtered = globalTabHistory.stack.filter((entry) => entry && entry.tabId !== item.tabId);
+    filtered.unshift(item);
+    globalTabHistory.stack = filtered.slice(0, TAB_HISTORY_MAX_ENTRIES);
+    syncGlobalTabHistoryPointers();
+    return true;
+}
+
 async function restoreGlobalTabHistory() {
     try {
         const stored = await chrome.storage.local.get(TAB_HISTORY_STORAGE_KEY);
         const raw = stored[TAB_HISTORY_STORAGE_KEY];
+        const restored = [];
+        const seenIds = new Set();
+        const pushUnique = (candidate) => {
+            const norm = normalizeHistoryItem(candidate);
+            if (!norm || seenIds.has(norm.tabId)) return;
+            seenIds.add(norm.tabId);
+            restored.push(norm);
+        };
         if (raw && typeof raw === 'object') {
-            globalTabHistory.current = normalizeHistoryItem(raw.current);
-            globalTabHistory.last = normalizeHistoryItem(raw.last);
+            if (Array.isArray(raw.stack)) {
+                raw.stack.forEach(pushUnique);
+            } else {
+                pushUnique(raw.current);
+                pushUnique(raw.last);
+            }
         }
+
+        let aliveIds = null;
+        try {
+            const allTabs = await callChromeAsync(chrome.tabs.query.bind(chrome.tabs), {});
+            if (Array.isArray(allTabs)) {
+                aliveIds = new Set(allTabs.map((t) => t.id));
+            }
+        } catch (_) {}
+
+        globalTabHistory.stack = (aliveIds ? restored.filter((item) => aliveIds.has(item.tabId)) : restored)
+            .slice(0, TAB_HISTORY_MAX_ENTRIES);
+
+        try {
+            const activeTabs = await callChromeAsync(chrome.tabs.query.bind(chrome.tabs), {
+                active: true,
+                lastFocusedWindow: true,
+            });
+            const activeTab = Array.isArray(activeTabs) && activeTabs[0] ? activeTabs[0] : null;
+            if (activeTab && (!globalTabHistory.stack[0] || globalTabHistory.stack[0].tabId !== activeTab.id)) {
+                upsertTabHistoryItem(normalizeHistoryItem(activeTab));
+            }
+        } catch (_) {}
+
+        syncGlobalTabHistoryPointers();
     } catch (error) {
         console.warn('恢复全局标签页轨迹失败:', error);
     } finally {
@@ -40,6 +152,7 @@ async function persistGlobalTabHistory() {
     try {
         await chrome.storage.local.set({
             [TAB_HISTORY_STORAGE_KEY]: {
+                stack: globalTabHistory.stack,
                 current: globalTabHistory.current,
                 last: globalTabHistory.last,
                 updatedAt: Date.now(),
@@ -51,31 +164,181 @@ async function persistGlobalTabHistory() {
 }
 
 function updateGlobalTab(tabId) {
-    void (async () => {
+    return enqueueTabHistoryTask(async () => {
         await tabHistoryReady;
-        if (globalTabHistory.current && globalTabHistory.current.tabId === tabId) return;
-
-        chrome.tabs.get(tabId, (tab) => {
-            if (chrome.runtime.lastError || !tab) return;
-            globalTabHistory.last = globalTabHistory.current;
-            globalTabHistory.current = {
-                tabId: tab.id,
-                windowId: tab.windowId,
-                title: tab.title || '(无标题)',
-                url: tab.url || '',
-                favIconUrl: tab.favIconUrl || '',
-            };
-            saveFaviconToCache(tab.url, tab.favIconUrl);
+        let tab = null;
+        try {
+            tab = await callChromeAsync(chrome.tabs.get.bind(chrome.tabs), tabId);
+        } catch (_) {
+            return;
+        }
+        if (!tab) return;
+        const item = normalizeHistoryItem(tab);
+        if (!item) return;
+        const changed = upsertTabHistoryItem(item);
+        saveFaviconToCache(item.url, item.favIconUrl);
+        if (changed) {
             void persistGlobalTabHistory();
-        });
-    })();
+        }
+    });
+}
+
+async function getLastSwitchableTab(excludeTabId = null) {
+    await tabHistoryReady;
+    await tabHistoryQueue;
+
+    let currentTabId =
+        excludeTabId != null && Number.isFinite(Number(excludeTabId)) ? Number(excludeTabId) : null;
+    if (currentTabId == null) {
+        try {
+            const activeTabs = await callChromeAsync(chrome.tabs.query.bind(chrome.tabs), {
+                active: true,
+                lastFocusedWindow: true,
+            });
+            if (Array.isArray(activeTabs) && activeTabs[0]) {
+                currentTabId = activeTabs[0].id;
+            }
+        } catch (_) {}
+    }
+
+    let hadStale = false;
+    let dirty = false;
+    let found = null;
+    const nextStack = [];
+
+    for (const item of globalTabHistory.stack) {
+        if (!item || !Number.isFinite(item.tabId)) continue;
+        if (!found && item.tabId !== currentTabId) {
+            try {
+                const tab = await callChromeAsync(chrome.tabs.get.bind(chrome.tabs), item.tabId);
+                if (tab) {
+                    const updatedItem = normalizeHistoryItem(tab) || item;
+                    nextStack.push(updatedItem);
+                    found = { tab, item: updatedItem };
+                    continue;
+                }
+            } catch (_) {
+                // 标签已关闭，剔除并继续向历史栈更早项回退
+            }
+            hadStale = true;
+            dirty = true;
+            continue;
+        }
+        nextStack.push(item);
+    }
+
+    if (dirty) {
+        globalTabHistory.stack = nextStack;
+        syncGlobalTabHistoryPointers();
+        void persistGlobalTabHistory();
+    }
+
+    return {
+        tab: found ? found.tab : null,
+        item: found ? found.item : null,
+        currentTabId,
+        hadStale,
+    };
+}
+
+function sendTabMessageSafe(tabId, payload) {
+    try {
+        const ret = chrome.tabs.sendMessage(tabId, payload, () => void chrome.runtime.lastError);
+        if (ret && typeof ret.catch === 'function') {
+            ret.catch(() => {});
+        }
+    } catch (_) {}
+}
+
+async function performSwitchToLastTab({ source = 'content', senderTabId = null } = {}) {
+    const now = Date.now();
+    if (lastSwitchTrigger.source && source !== lastSwitchTrigger.source && now - lastSwitchTrigger.at < 200) {
+        return { success: true, deduped: true };
+    }
+    lastSwitchTrigger = { source, at: now };
+
+    const { tab, currentTabId, hadStale } = await getLastSwitchableTab(senderTabId);
+    if (!tab) {
+        const reason = hadStale ? 'gone' : 'no_last';
+        if (source === 'command' && currentTabId != null) {
+            const msgKey = reason === 'gone' ? 'toastPrevTabClosed' : 'toastNoPrevTab';
+            const fallbackMsg = reason === 'gone' ? '上一个标签页已关闭' : '暂无上一个看过的标签页';
+            const message = typeof bgT === 'function' ? bgT(msgKey) : fallbackMsg;
+            sendTabMessageSafe(currentTabId, {
+                action: 'show_message_toast',
+                message,
+                durationMs: 2800,
+            });
+        }
+        return { success: false, reason };
+    }
+
+    if (currentTabId != null && (!globalTabHistory.stack[0] || globalTabHistory.stack[0].tabId !== currentTabId)) {
+        try {
+            const currentTab = await callChromeAsync(chrome.tabs.get.bind(chrome.tabs), currentTabId);
+            if (currentTab) {
+                await enqueueTabHistoryTask(async () => {
+                    const currentItem = normalizeHistoryItem(currentTab);
+                    if (currentItem) upsertTabHistoryItem(currentItem);
+                });
+            }
+        } catch (_) {}
+    }
+
+    programmaticSwitchGuard = {
+        targetTabId: tab.id,
+        targetWindowId: tab.windowId,
+        expiresAt: Date.now() + 800,
+    };
+
+    try {
+        await callChromeAsync(chrome.tabs.update.bind(chrome.tabs), tab.id, { active: true });
+    } catch (err) {
+        return {
+            success: false,
+            reason: 'tab',
+            message: err && err.message ? String(err.message) : String(err),
+        };
+    }
+
+    try {
+        await callChromeAsync(chrome.windows.update.bind(chrome.windows), tab.windowId, { focused: true });
+    } catch (err) {
+        return {
+            success: false,
+            reason: 'window',
+            message: err && err.message ? String(err.message) : String(err),
+        };
+    }
+
+    await updateGlobalTab(tab.id);
+
+    sendTabMessageSafe(tab.id, { action: 'force_hide_switcher' });
+    sendTabMessageSafe(tab.id, {
+        action: 'show_message_toast',
+        message: typeof bgT === 'function' ? bgT('bgSwitchSuccess') : '已切换回上一个标签页',
+        durationMs: 2800,
+    });
+    return { success: true };
 }
 
 chrome.tabs.onActivated.addListener((activeInfo) => {
-    updateGlobalTab(activeInfo.tabId);
+    void updateGlobalTab(activeInfo.tabId);
 });
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
+    void enqueueTabHistoryTask(async () => {
+        await tabHistoryReady;
+        const prevLen = globalTabHistory.stack.length;
+        if (prevLen > 0) {
+            globalTabHistory.stack = globalTabHistory.stack.filter((item) => item && item.tabId !== tabId);
+            if (globalTabHistory.stack.length !== prevLen) {
+                syncGlobalTabHistoryPointers();
+                void persistGlobalTabHistory();
+            }
+        }
+    });
+
     const stored = await chrome.storage.local.get('ysPinnedTabs').catch(() => ({}));
     const pinned = stored && stored.ysPinnedTabs;
     if (!pinned) return;
@@ -130,10 +393,33 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 
 chrome.windows.onFocusChanged.addListener((windowId) => {
     if (windowId === chrome.windows.WINDOW_ID_NONE) return;
-    chrome.tabs.query({ active: true, windowId }, (tabs) => {
-        if (chrome.runtime.lastError || !tabs || tabs.length === 0) return;
-        updateGlobalTab(tabs[0].id);
-    });
+    if (windowFocusTimer) {
+        clearTimeout(windowFocusTimer);
+        windowFocusTimer = null;
+    }
+    if (
+        programmaticSwitchGuard &&
+        Date.now() < programmaticSwitchGuard.expiresAt &&
+        programmaticSwitchGuard.targetWindowId === windowId
+    ) {
+        return;
+    }
+    windowFocusTimer = setTimeout(() => {
+        windowFocusTimer = null;
+        if (
+            programmaticSwitchGuard &&
+            Date.now() < programmaticSwitchGuard.expiresAt &&
+            programmaticSwitchGuard.targetWindowId === windowId
+        ) {
+            return;
+        }
+        chrome.tabs.query({ active: true, windowId }, (tabs) => {
+            if (chrome.runtime.lastError || !tabs || tabs.length === 0) return;
+            const activeTab = tabs[0];
+            if (globalTabHistory.stack[0] && globalTabHistory.stack[0].tabId === activeTab.id) return;
+            void updateGlobalTab(activeTab.id);
+        });
+    }, 50);
 });
 
 // ─── 图标缓存：兜底睡眠/恢复标签页缺失的 favIconUrl ─────────────────────────────

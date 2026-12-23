@@ -821,13 +821,14 @@ function computeTopicTargetRange(n) {
 }
 
 /**
- * 系统保留的「收纳盒 / 兜底」分类名（零碎浏览 / 未分组 / Misc）。
+ * 系统保留的收纳组和兜底分类名。
  * 这类名字只是 UI 兜底，绝不能被当成正常 topic 写入缓存/偏好，
  * 更不能作为「已有 topic」喂回 LLM——否则会雪球式地把越来越多标签吸进零碎浏览。
  */
 function isReservedTopic(topic) {
     const t = String(topic || '').trim();
     if (!t) return true;
+    if (/^(其他标签|other tabs)$/i.test(t)) return true;
     if (/零碎浏览|未分组|未分类/.test(t)) return true;
     if (/\bmisc(ellaneous)?\b/i.test(t)) return true;
     return false;
@@ -853,8 +854,7 @@ async function performBatchAutoGrouping(tabs, apiKey, restrictWindowId, activeTa
     }
     if (httpTabs.length === 0) return { groupCount: 0, error: 'no_http_tabs' };
 
-    const tabIdSet = new Set(httpTabs.map((t) => t.id));
-    const metaById = new Map(httpTabs.map((t) => [t.id, { windowId: t.windowId }]));
+    const tabById = new Map(httpTabs.map((tab) => [tab.id, tab]));
 
     // —— 先确定语言，所有 topic 读写都按语言用对应字段 ——
     const [userPrefs, isEnglishMode] = await new Promise((resolve) => {
@@ -883,7 +883,6 @@ async function performBatchAutoGrouping(tabs, apiKey, restrictWindowId, activeTa
 
     // 用户主动点击分组时必须重新审视全部标签，避免旧缓存和历史分组把结果锁死。
     // 缓存仍用于面板秒开，并在本次全局聚类完成后由新结果覆盖。
-    const entries = aiSnapshotCache.entries || {};
     const results = [...structuredRuleResult.assignments]; // 最终参与分组的 { id, topic }
     const toQuery = structuredRuleResult.unmatchedTabs;
 
@@ -909,18 +908,18 @@ async function performBatchAutoGrouping(tabs, apiKey, restrictWindowId, activeTa
                 : '';
 
             const systemPrompt = isEnglishMode
-                ? `You are a minimalist browser organizer. Your job is NOT to describe each page precisely, but to abstract at a high level: merge similar tabs, reduce cognitive load.
+                ? `You organize browser tabs by project, task, or website.
 
 Input: one tab per line, format: id|title|url or id|title|url|desc:<description> (any "|" in title/desc is replaced with space). The optional desc: field is a truncated meta description — use it when the title alone is ambiguous.
 
 Output format (strictly follow):
 - One line per tab: <id>|<topic>
-- <topic>: A short 2–3 word category with one Emoji prefix, e.g. "💻 Dev Tools", "📈 Investing", "🛒 Shopping".
+- <topic>: A project name, a short task category, or a website name with one Emoji prefix, e.g. "📁 Atlas", "📈 Investing", "💬 Zhihu".
 - No header, no explanation, no Markdown, no blank lines. Every input id must appear in the output.
 
 Language rule:
 - Re-evaluate the complete current tab set as one batch; do not preserve a previous grouping merely for consistency.
-- Write newly chosen topic labels in English. User preferences below are optional guidance.
+- Write task categories in English and preserve project names as written in the titles. User preferences below are optional guidance.
 
 Correct example:
 891723|💻 Dev Tools
@@ -928,19 +927,19 @@ Correct example:
 891725|🎬 Videos
 
 Grouping rules:
-- Primary goal: merge. Find common ground across tabs and assign as many as possible to the SAME topic string.
-- Never one-tab-one-topic. E.g. bank dividends + stock reports + finance sites → all go to "📈 Investing"; Cursor + GitHub + Claude → all go to "💻 Dev Tools".
-- For this batch of ${toQuery.length} tabs, aim for ${topicTarget.min}–${topicTarget.max} distinct topics in total.
-- Pages from the same site should usually stay together when they serve the same user intent, but may be split when their roles are clearly different.
-- Avoid singleton topics when a broader meaningful category fits, but never merge unrelated pages only to satisfy a group-size rule.
-- Prefer a small set of clear, useful groups over either one giant generic group or many overly specific groups.${userPrefSection}${customRuleContext.prompt}`
-                : `你是一个追求极致极简的浏览器管家。任务不是逐页「精准描述」，而是高维度「抽象归纳」：合并同类项，减少用户认知负担。
+- Identify projects first. If a title clearly names a project, use that name as its topic. Give all tabs of that project the exact same topic, even when their page functions differ.
+- Keep clearly distinct projects in separate groups, even if they are accessed by IP, share a host, use similar page titles such as Dashboard or Settings, or serve the same field. For example, “Dashboard — Atlas” and “Settings — Atlas” go in "📁 Atlas", while “Dashboard — Beacon” and “Settings — Beacon” go in "📁 Beacon".
+- Use the URL and description as supporting evidence for unclear titles. A common IP, host, or page function alone does not establish project membership.
+- For tabs without a clear project, group by a shared task where applicable, e.g. dividends, stock reports, and finance sites → "📈 Investing".
+- When a group represents general browsing on a single recognizable website, use its common name alone after the Emoji. Use "💬 Zhihu" and "📖 Douban" without generic suffixes like "Browsing" or "Community". Keep the exact same Emoji and name for all tabs in that group.
+- Aim for ${topicTarget.min}–${topicTarget.max} topics for the ${toQuery.length}-tab batch as a guideline. Preserving project boundaries takes priority over the target group count and avoiding single-tab topics.${userPrefSection}${customRuleContext.prompt}`
+                : `你按项目、任务或网站整理浏览器标签页。
 
-用户会以「每行一条标签页」的格式提供输入，格式为：id|title|url 或 id|title|url|desc:<页面描述>（title/desc 中原有的 "|" 已被替换为空格）。\`desc:\` 是可选字段，仅在标题信息量不足时附带，是该页面 meta description 的截断，作为补充判据；存在时请优先据其判断页面内容。你必须为每个 id 返回一行结果。
+用户会以「每行一条标签页」的格式提供输入，格式为：id|title|url 或 id|title|url|desc:<页面描述>（title/desc 中原有的 "|" 已被替换为空格）。\`desc:\` 是可选字段，仅在标题信息量不足时附带，作为补充判据。你必须为每个 id 返回一行结果。
 
 【输出格式 — 严格遵守】
 - 每行一条，格式：<id>|<topic>
-- <topic>：4～6 个汉字左右的子主题场景，并带一个 Emoji 前缀，例如 "💻 研发工具"、"📈 投资调研"、"🛒 购物消费"。
+- <topic>：用项目名、简短的任务名或网站名，并带一个 Emoji 前缀，例如 "📁 启航"、"📈 投资调研"、"💬 知乎"。
 - 不要表头、不要解释、不要 Markdown 代码块、不要空行；每个输入 id 都必须有对应输出行。
 
 【正确示例】
@@ -949,14 +948,12 @@ Grouping rules:
 891725|🎬 影视追剧
 
 【强制聚合规则】
-- 首要目标是合并同类项：尽最大努力发现网页之间的共性，把尽可能多的页面归入**相同**的 topic 字符串。
-- 模型默认倾向于发散描述；你必须主动做收敛归纳（Convergence），禁止「一页一个冷门 topic」。
-- 绝不允许「一页一类」。例如：关于「华夏银行分红」「紫金矿业财报」「东方财富」的页面必须统一归入 "📈 投资调研"。
-- 必须把本批全部 ${toQuery.length} 个标签作为一个整体重新判断，不要为了维持历史结果而保留不合理的旧分类。
-- 本批目标 distinct topic 总数 ${topicTarget.min}～${topicTarget.max} 个。
-- 同一网站、同一服务且用户意图相近时通常放在同一组；若页面承担的任务明显不同，可以拆分，不要机械按域名捆绑。
-- 能归入有意义的宽类时避免单标签 topic，但不要为了满足数量规则把语义无关的页面硬塞到一起。
-- 优先得到少量、清晰、扫一眼能理解的分组；避免一个过于宽泛的巨型组，也避免大量细碎小组。${userPrefSection}${customRuleContext.prompt}`;
+- 优先识别项目。标题明确写出项目名称时，用该名称命名分组。同一项目的首页、列表、详情、设置等不同功能页面必须返回完全相同的 topic。
+- 明确属于不同项目的页面必须分组。即使都通过 IP 访问、共用主机、页面功能相同或同属一个行业，也要保留项目边界。例如，「启航 - 工作台」和「启航 - 设置」归入 "📁 启航"，「远景 - 工作台」和「远景 - 设置」归入 "📁 远景"。
+- 标题含义不清时，用网址和页面描述辅助识别。相同 IP、主机或页面功能都不足以单独判断为同一项目。
+- 没有明确项目归属时，有共同任务就按任务归组，例如「华夏银行分红」「紫金矿业财报」「东方财富」归入 "📈 投资调研"。
+- 如果一组只是浏览同一个可识别的网站，Emoji 后直接用网站的常用名称，例如 "💬 知乎"、"📖 豆瓣"。省略「浏览」「社区」「网站」等泛化后缀。同一组的 Emoji 和名称必须完全一致。
+- 重新判断本批全部 ${toQuery.length} 个标签。总组数 ${topicTarget.min}～${topicTarget.max} 个仅供参考，保留明确的项目边界优先于组数控制和避免单标签主题。${userPrefSection}${customRuleContext.prompt}`;
 
             const response = await callDeepSeekApi({
                     model: 'deepseek-chat',
@@ -1001,35 +998,14 @@ Grouping rules:
             }
         }
 
-        const nowTs = Date.now();
-        const cacheUpdates = {};
-        for (const item of results) {
-            if (isReservedTopic(item.topic)) continue;
-            const tab = httpTabs.find((candidate) => Number(candidate.id) === Number(item.id));
-            if (!tab) continue;
-            const idStr = String(tab.id);
-            cacheUpdates[idStr] = {
-                ...(entries[idStr] || {}),
-                sig: buildTabSignature(tab),
-                [topicField]: item.topic,
-                updatedAt: nowTs,
-            };
-        }
-        if (Object.keys(cacheUpdates).length > 0) {
-            Object.assign(aiSnapshotCache.entries, cacheUpdates);
-            // 不 await：持久化失败不影响本次分组；后续调用可继续读内存缓存
-            persistAiSnapshotCache();
-        }
-
         /** topic -> Map<windowId, number[]> */
         const topicWindowTabs = new Map();
         for (const item of results) {
             const id = Number(item.id);
-            if (!Number.isFinite(id) || !tabIdSet.has(id)) continue;
-            const topic = String(item.topic || '').trim() || (isEnglishMode ? '📁 Misc' : '📁 未分组');
-            const meta = metaById.get(id);
-            if (!meta) continue;
-            const wId = meta.windowId;
+            const tab = tabById.get(id);
+            if (!tab) continue;
+            const topic = String(item.topic || '').trim();
+            const wId = tab.windowId;
             if (!topicWindowTabs.has(topic)) topicWindowTabs.set(topic, new Map());
             const wm = topicWindowTabs.get(topic);
             if (!wm.has(wId)) wm.set(wId, []);
@@ -1037,27 +1013,47 @@ Grouping rules:
             if (!arr.includes(id)) arr.push(id);
         }
 
-        const orphanTitle = isEnglishMode ? '🗂️ Misc' : '🗂️ 零碎浏览';
-        const { groupCount, orphanTabIds } = await performBatchAutoGroupingApplyGroups(
+        const { groupCount, appliedTopics, ungroupFailed } = await performBatchAutoGroupingApplyGroups(
             topicWindowTabs,
             activeTabId,
-            orphanTitle,
             configuredCategoryColors,
+            isEnglishMode ? 'Other tabs' : '其他标签',
         );
 
-        // 缓存与真实分组对齐：只有 1 个标签的 topic 不会单独建组，而是落进「零碎浏览」孤儿组
-        // （或干脆不成组）。但上面已把这些标签的描述性 topic（如「📈 投资」）写进了缓存，真实组名
-        // 却是「🗂️ 零碎浏览」——面板 pill 按真实组名过滤时会把它们整批剔除，导致「有缓存却无对应
-        // pill」的幽灵，严重时把 categoryBar 整个滤空。这里把孤儿标签的描述性 topic 从缓存抹掉，
-        // 让它们在面板里归入「其他」，与 Chrome 实际看到的分组保持一致。
-        if (orphanTabIds && orphanTabIds.length > 0) {
-            let dirty = false;
-            for (const id of orphanTabIds) {
-                const e = aiSnapshotCache.entries[String(id)];
-                if (e && e[topicField]) { delete e[topicField]; dirty = true; }
+        // 散放和收纳组都归入面板的「其他」。清掉中英文旧组名，保留站点名和页面标签。
+        const entries = aiSnapshotCache.entries;
+        const nowTs = Date.now();
+        for (const [id, topic] of appliedTopics) {
+            const key = String(id);
+            if (isReservedTopic(topic)) {
+                const entry = entries[key];
+                if (entry) {
+                    delete entry.topic;
+                    delete entry.topic_en;
+                }
+            } else {
+                entries[key] = {
+                    ...entries[key],
+                    sig: buildTabSignature(tabById.get(id)),
+                    [topicField]: topic,
+                    updatedAt: nowTs,
+                };
             }
-            if (dirty) persistAiSnapshotCache();
         }
+        if (appliedTopics.size > 0) void persistAiSnapshotCache();
+
+        let orderFailed = false;
+        const windowIds = new Set(httpTabs.map((tab) => tab.windowId));
+        for (const windowId of windowIds) {
+            try {
+                await orderAiGroupedTabStrip(windowId);
+            } catch (error) {
+                orderFailed = true;
+                console.warn('整理标签栏顺序失败:', error, windowId);
+            }
+        }
+        if (ungroupFailed) return { groupCount, error: 'ungroup_failed' };
+        if (orderFailed) return { groupCount, error: 'tab_order_failed' };
         return { groupCount };
     } catch (error) {
         console.error('批量聚类失败:', error);
@@ -1069,30 +1065,35 @@ Grouping rules:
     }
 }
 
-async function performBatchAutoGroupingApplyGroups(topicWindowTabs, activeTabId, orphanTitle, categoryColors = {}) {
+async function performBatchAutoGroupingApplyGroups(topicWindowTabs, activeTabId, categoryColors, overflowTitle) {
+    const MIN_TABS_FOR_OVERFLOW_GROUP = 5;
     let groupCount = 0;
-    /** 同窗口内因「单标签主题」未建组的标签，稍后放入收纳盒 */
-    const orphansByWindow = new Map();
+    let ungroupFailed = false;
+    const appliedTopics = new Map();
+    const standaloneByWindow = new Map();
+    const activeTabs = await chrome.tabs.query({ active: true });
+    const activeTabByWindow = new Map(activeTabs.map((tab) => [tab.windowId, tab.id]));
 
     for (const [topic, windowMap] of topicWindowTabs) {
         const title = topic.slice(0, 200);
+        const configuredColor = categoryColors[title];
         for (const [wId, tabIds] of windowMap.entries()) {
             if (tabIds.length === 0) continue;
-            // 用户显式配置过样式的分类即使只有一个标签也应创建真实标签组，
-            // 否则会被「零碎浏览」吞掉，导致名称、Emoji 和颜色配置失效。
-            if (tabIds.length === 1 && !categoryColors[title]) {
-                if (!orphansByWindow.has(wId)) orphansByWindow.set(wId, []);
-                orphansByWindow.get(wId).push(tabIds[0]);
+            // 明确配置的分类可以只含一个标签，其余待收纳的标签按窗口计数。
+            if (!configuredColor && (tabIds.length === 1 || isReservedTopic(topic))) {
+                if (!standaloneByWindow.has(wId)) standaloneByWindow.set(wId, []);
+                standaloneByWindow.get(wId).push(...tabIds);
                 continue;
             }
             try {
                 const groupId = await chrome.tabs.group({ tabIds, createProperties: { windowId: wId } });
                 await updateTabGroupProgrammatically(groupId, {
                     title,
-                    color: categoryColors[title]
+                    color: configuredColor
                         || TAB_GROUP_COLORS[Math.floor(Math.random() * TAB_GROUP_COLORS.length)],
-                    collapsed: shouldCollapseTabGroup(tabIds, activeTabId),
+                    collapsed: shouldCollapseTabGroup(tabIds, activeTabByWindow.get(wId) ?? activeTabId),
                 });
+                for (const tabId of tabIds) appliedTopics.set(tabId, title);
                 groupCount++;
             } catch (err) {
                 console.error('tabs.group / tabGroups.update 失败:', err, tabIds);
@@ -1100,28 +1101,60 @@ async function performBatchAutoGroupingApplyGroups(topicWindowTabs, activeTabId,
         }
     }
 
-    // 所有单标签孤儿 id（无论最终是否真的成组），用于让调用方把缓存里的描述性 topic 抹掉，
-    // 保持缓存与真实分组一致。
-    const allOrphanTabIds = [];
-    for (const ids of orphansByWindow.values()) allOrphanTabIds.push(...ids);
-
-    // 长尾收纳：每窗口内孤儿 ≥2 个时，归入灰色折叠组；若包含当前标签则展开该组
-    for (const [wId, orphanTabIds] of orphansByWindow) {
-        if (orphanTabIds.length < 2) continue;
-        try {
-            const groupId = await chrome.tabs.group({ tabIds: orphanTabIds, createProperties: { windowId: wId } });
-            await updateTabGroupProgrammatically(groupId, {
-                title: orphanTitle || '🗂️ 零碎浏览',
-                color: 'grey',
-                collapsed: shouldCollapseTabGroup(orphanTabIds, activeTabId),
-            });
-            groupCount++;
-        } catch (err) {
-            console.error('零碎浏览组创建失败:', err, orphanTabIds);
+    for (const [windowId, standaloneIds] of standaloneByWindow) {
+        let idsToUngroup = standaloneIds;
+        if (standaloneIds.length >= MIN_TABS_FOR_OVERFLOW_GROUP) {
+            try {
+                // 等待模型期间可能切换、关闭或移动标签。用该窗口的实时状态保护当前标签。
+                const windowTabs = await chrome.tabs.query({ windowId });
+                const liveIds = new Set(windowTabs.map((tab) => tab.id));
+                idsToUngroup = standaloneIds.filter((id) => liveIds.has(id));
+                if (idsToUngroup.length >= MIN_TABS_FOR_OVERFLOW_GROUP) {
+                    const currentTabId = windowTabs.find((tab) => tab.active)?.id;
+                    const overflowIds = idsToUngroup.filter((id) => id !== currentTabId);
+                    const groupId = await chrome.tabs.group({ tabIds: overflowIds, createProperties: { windowId } });
+                    await updateTabGroupProgrammatically(groupId, { title: overflowTitle, color: 'grey', collapsed: true });
+                    for (const tabId of overflowIds) appliedTopics.set(tabId, overflowTitle);
+                    idsToUngroup = idsToUngroup.filter((id) => id === currentTabId);
+                    groupCount++;
+                }
+            } catch (error) {
+                console.warn('收纳其他标签失败，改为散放:', error);
+            }
+        }
+        for (const tabId of idsToUngroup) {
+            try {
+                await chrome.tabs.ungroup(tabId);
+                appliedTopics.set(tabId, null);
+            } catch (error) {
+                ungroupFailed = true;
+                console.warn('取消标签分组失败:', error, tabId);
+            }
         }
     }
 
-    return { groupCount, orphanTabIds: allOrphanTabIds };
+    return { groupCount, appliedTopics, ungroupFailed };
+}
+
+async function orderAiGroupedTabStrip(windowId) {
+    const tabs = await chrome.tabs.query({ windowId, windowType: 'normal' });
+    tabs.sort((a, b) => a.index - b.index);
+    const ungroupedId = chrome.tabGroups.TAB_GROUP_ID_NONE;
+    const lastGroupedTab = tabs.reduce((last, tab) => tab.groupId === ungroupedId ? last : tab, null);
+    if (!lastGroupedTab) return;
+
+    const activeGroupId = tabs.find((tab) => tab.active)?.groupId ?? ungroupedId;
+    const moveActiveGroup = activeGroupId !== ungroupedId && activeGroupId !== lastGroupedTab.groupId;
+    if (activeGroupId !== ungroupedId) {
+        await chrome.tabGroups.update(activeGroupId, { collapsed: false });
+        if (moveActiveGroup) await chrome.tabGroups.move(activeGroupId, { index: -1 });
+    }
+
+    const standaloneTabs = tabs.filter((tab) => !tab.pinned && tab.groupId === ungroupedId);
+    if (!standaloneTabs.length || (!moveActiveGroup && standaloneTabs[0].index > lastGroupedTab.index)) return;
+
+    // 散放标签仍排在所有分组右边，包括刚移到最后的当前组。
+    await chrome.tabs.move(standaloneTabs.map((tab) => tab.id), { index: -1 });
 }
 
 async function fetchSearchSuggestions(query) {

@@ -183,7 +183,7 @@ function ysSwitcherPlaceholderWeb() {
 const WEB_SUGGESTION_SELECTED_BG = 'rgba(80, 110, 220, 0.1)';
 
 /** 键盘/鼠标共用的「选中行」背景（与当前页蓝底区分） */
-const TAB_ROW_SELECTED_BG = 'var(--ys-btn-hover)';
+const TAB_ROW_SELECTED_BG = 'var(--ys-row-selected, var(--ys-btn-hover))';
 /** 当前窗口内正在浏览的标签行（未处于键盘选中态时） */
 const TAB_ROW_ACTIVE_BG = 'var(--ys-accent-bg)';
 /** 其他窗口内正在浏览的标签行（非选中态） */
@@ -218,18 +218,15 @@ function refreshAllSwitcherRowsUi() {
     });
 }
 
-/** Chrome 内置页等常不提供 favIconUrl；悬停时用 emoji 兜底，避免「有 hover 无图标」 */
+/** Chrome 内置页等常不提供 favIconUrl，统一返回 Kubai 图标名。 */
 function getTabRowIconFallback(tab) {
     const u = String(tab.url || '');
-    if (u.startsWith('chrome://extensions')) return '🧩';
-    if (/^chrome:\/\/newtab/i.test(u)) return '📄';
-    if (u.startsWith('chrome://downloads')) return '⬇️';
-    if (u.startsWith('chrome://settings')) return '⚙️';
-    if (u.startsWith('chrome://')) return '🔧';
-    if (u.startsWith('edge://')) return '🔧';
-    if (u.startsWith('about:')) return '📄';
-    if (u.startsWith('chrome-extension://')) return '🧩';
-    return '🌐';
+    if (u.startsWith('chrome://extensions') || u.startsWith('chrome-extension://')) return 'puzzle';
+    if (/^chrome:\/\/newtab/i.test(u) || u.startsWith('about:')) return 'file';
+    if (u.startsWith('chrome://downloads')) return 'download';
+    if (u.startsWith('chrome://settings')) return 'settings';
+    if (u.startsWith('chrome://') || u.startsWith('edge://')) return 'wrench';
+    return 'globe';
 }
 
 /** 使用扩展内置 _favicon API 绕过站点 CSP 对跨域 favicon 的拦截。 */
@@ -241,6 +238,15 @@ function buildExtensionFaviconUrl(pageUrl, size = 64) {
     } catch (_) {
         return '';
     }
+}
+
+function ysEscapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 function resolveTabIconUrl(tab, size = 64) {

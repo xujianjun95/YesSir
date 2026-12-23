@@ -23,60 +23,61 @@ function ysSwitcherAttachListRenderBundle(mode, listContainer, card, slot, tabs)
                 aiEmptyStateEmojiCleanup = null;
             }
         };
-        const mountSlidingEmojiLoop = (host, emojis, intervalMs = 2000) => {
-            if (!host || !Array.isArray(emojis) || emojis.length === 0) return () => {};
+        const mountSlidingEmojiLoop = (host, iconNames, intervalMs = 2000) => {
+            if (!host || !Array.isArray(iconNames) || iconNames.length === 0) return () => {};
             const SLIDE_PX = 14;
             const OUT_MS = 200;
             const IN_MS = 260;
             let idx = 0;
-    
-            const emojiSpan = document.createElement('span');
-            Object.assign(emojiSpan.style, {
-                display: 'inline-block',
-                fontSize: '20px',
-                lineHeight: '1',
+
+            const iconSpan = document.createElement('span');
+            Object.assign(iconSpan.style, {
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 transform: 'translateX(0)',
                 opacity: '1',
                 transition: `transform ${OUT_MS}ms cubic-bezier(0.4, 0, 0.2, 1), opacity ${OUT_MS}ms ease`,
                 willChange: 'transform, opacity',
             });
-            emojiSpan.textContent = emojis[0];
-            host.appendChild(emojiSpan);
-    
+            const renderLoopIcon = (name) => (typeof ysKubaiIconSvg === 'function' ? ysKubaiIconSvg(name, 18) : '');
+            iconSpan.innerHTML = renderLoopIcon(iconNames[0]);
+            host.appendChild(iconSpan);
+
             const swapEmoji = () => {
-                if (!emojiSpan.isConnected) return;
-                idx = (idx + 1) % emojis.length;
-                const next = emojis[idx];
-    
-                emojiSpan.style.transition = `transform ${OUT_MS}ms cubic-bezier(0.4, 0, 0.2, 1), opacity ${OUT_MS}ms ease`;
-                emojiSpan.style.transform = `translateX(-${SLIDE_PX}px)`;
-                emojiSpan.style.opacity = '0';
-    
+                if (!iconSpan.isConnected) return;
+                idx = (idx + 1) % iconNames.length;
+                const next = iconNames[idx];
+
+                iconSpan.style.transition = `transform ${OUT_MS}ms cubic-bezier(0.4, 0, 0.2, 1), opacity ${OUT_MS}ms ease`;
+                iconSpan.style.transform = `translateX(-${SLIDE_PX}px)`;
+                iconSpan.style.opacity = '0';
+
                 setTimeout(() => {
-                    if (!emojiSpan.isConnected) return;
-                    emojiSpan.textContent = next;
-                    emojiSpan.style.transition = 'none';
-                    emojiSpan.style.transform = `translateX(${SLIDE_PX}px)`;
-                    emojiSpan.style.opacity = '0';
+                    if (!iconSpan.isConnected) return;
+                    iconSpan.innerHTML = renderLoopIcon(next);
+                    iconSpan.style.transition = 'none';
+                    iconSpan.style.transform = `translateX(${SLIDE_PX}px)`;
+                    iconSpan.style.opacity = '0';
                     requestAnimationFrame(() => {
                         requestAnimationFrame(() => {
-                            if (!emojiSpan.isConnected) return;
-                            emojiSpan.style.transition = `transform ${IN_MS}ms cubic-bezier(0.22, 1.1, 0.36, 1), opacity ${IN_MS * 0.85}ms ease`;
-                            emojiSpan.style.transform = 'translateX(0)';
-                            emojiSpan.style.opacity = '1';
+                            if (!iconSpan.isConnected) return;
+                            iconSpan.style.transition = `transform ${IN_MS}ms cubic-bezier(0.22, 1.1, 0.36, 1), opacity ${IN_MS * 0.85}ms ease`;
+                            iconSpan.style.transform = 'translateX(0)';
+                            iconSpan.style.opacity = '1';
                         });
                     });
                 }, OUT_MS);
             };
-    
+
             const intervalId = setInterval(() => {
-                if (!emojiSpan.isConnected) {
+                if (!iconSpan.isConnected) {
                     clearInterval(intervalId);
                     return;
                 }
                 swapEmoji();
             }, intervalMs);
-    
+
             return () => clearInterval(intervalId);
         };
         const invalidateAiSearch = () => {
@@ -210,7 +211,7 @@ function ysSwitcherAttachListRenderBundle(mode, listContainer, card, slot, tabs)
                     listContainer.appendChild(loadingWrap);
                     aiEmptyStateEmojiCleanup = mountSlidingEmojiLoop(
                         emojiSlot,
-                        ['✨', '🔍', '🧠', '🪄', '⚙️', '🚀', '🧩', '📡', '💫', '🌟'],
+                        ['sparkles', 'search', 'wand', 'settings', 'rocket', 'puzzle', 'radar', 'zap'],
                         1000
                     );
     
@@ -249,9 +250,13 @@ function ysSwitcherAttachListRenderBundle(mode, listContainer, card, slot, tabs)
                             lineHeight: '1.8',
                         });
                         const emoji = document.createElement('div');
-                        emoji.textContent = '🤷‍♂️';
+                        if (typeof ysKubaiIconSvg === 'function') {
+                            emoji.innerHTML = ysKubaiIconSvg('circle-help', 24);
+                        }
                         Object.assign(emoji.style, {
-                            fontSize: '20px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
                             marginBottom: '8px',
                         });
                         const text = document.createElement('div');
@@ -273,14 +278,19 @@ function ysSwitcherAttachListRenderBundle(mode, listContainer, card, slot, tabs)
                 Object.assign(banner.style, {
                     padding: '8px 6px 4px',
                     fontSize: '11px',
-                    color: 'rgba(80, 120, 200, 0.65)',
+                    color: 'var(--ys-accent-text)',
+                    opacity: '0.82',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '5px',
                     flexShrink: '0',
                 });
                 const label = document.createElement('span');
-                label.textContent = ysT('aiSearchBannerLabel');
+                label.style.display = 'inline-flex';
+                label.style.alignItems = 'center';
+                label.style.gap = '4px';
+                const badgeIcon = typeof ysKubaiIconSvg === 'function' ? ysKubaiIconSvg('sparkles', 12) : '';
+                label.innerHTML = `${badgeIcon}<span>${escapeHtml(ysT('aiSearchBannerLabel'))}</span>`;
                 const dot = document.createElement('span');
                 dot.textContent = '·';
                 dot.style.opacity = '0.5';
@@ -619,7 +629,9 @@ function ysSwitcherAttachListRenderBundle(mode, listContainer, card, slot, tabs)
                         color: 'var(--ys-text-muted)',
                         fontSize: '12px',
                     });
-                    empty.textContent = ysT('webSuggestLoading');
+                    empty.style.gap = '6px';
+                    const loadingIcon = typeof ysKubaiIconSvg === 'function' ? ysKubaiIconSvg('search', 14) : '';
+                    empty.innerHTML = `${loadingIcon}<span>${escapeHtml(ysT('webSuggestLoading'))}</span>`;
                     listContainer.appendChild(empty);
                     return;
                 }
@@ -635,9 +647,14 @@ function ysSwitcherAttachListRenderBundle(mode, listContainer, card, slot, tabs)
                         color: 'var(--ys-text-muted)',
                         fontSize: '12px',
                     });
-                    empty.textContent = loading
+                    empty.style.gap = '6px';
+                    const stateIcon = typeof ysKubaiIconSvg === 'function'
+                        ? ysKubaiIconSvg(loading ? 'search' : 'circle-help', 14)
+                        : '';
+                    const stateText = loading
                         ? ysT('webSuggestLoading')
                         : ysT('webSuggestNoSuggestionsFor', [keyword]);
+                    empty.innerHTML = `${stateIcon}<span>${escapeHtml(stateText)}</span>`;
                     listContainer.appendChild(empty);
                     return;
                 }
@@ -670,9 +687,10 @@ function ysSwitcherAttachListRenderBundle(mode, listContainer, card, slot, tabs)
                         justifyContent: 'center',
                         background: 'rgba(80,110,220,0.08)',
                         flexShrink: '0',
-                        fontSize: '10px',
                     });
-                    iconWrap.textContent = '🔎';
+                    if (typeof ysKubaiIconSvg === 'function') {
+                        iconWrap.innerHTML = ysKubaiIconSvg('search', 12);
+                    }
     
                     const textEl = document.createElement('div');
                     textEl.textContent = text;

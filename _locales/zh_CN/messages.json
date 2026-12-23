@@ -1,18 +1,18 @@
 {
   "extensionName": {
-    "message": "YesSir - Tab 标签页智能分组、AI 搜索、快捷切换"
+    "message": "YesSir - AI 标签页管理"
   },
   "extensionDescription": {
-    "message": "标签页越开越多，想找时却找不到？交给 YesSir：AI 自动分组、跨窗口整理，搜索、切换和关闭都更顺手，让杂乱的 Tab 重新清爽有序。"
+    "message": "用 AI 按项目和主题自动分组，跨窗口搜索和切换标签页，误关的页面也能快速找回。"
   },
   "panelTitle": {
-    "message": "「🫡 YesSir」标签页管理"
+    "message": "「YesSir」标签页管理"
   },
   "searchPlaceholder": {
     "message": "搜索标题、URL 或域名..."
   },
   "webSearchPlaceholder": {
-    "message": "您可直接输入搜索内容，「🫡 YesSir」会在新标签页内展示搜索结果"
+    "message": "您可直接输入搜索内容，「YesSir」会在新标签页内展示搜索结果"
   },
   "webSearchModeTabSwitch": {
     "message": "按 Tab 切换"
@@ -51,7 +51,7 @@
     "message": "聚合失败：$1"
   },
   "toastGroupSuccess": {
-    "message": "✅ 整理完毕，已为您创建 $1 个标签组"
+    "message": "整理完毕，已为您创建 $1 个标签组"
   },
   "toastGroupIncomplete": {
     "message": "聚合未完成"
@@ -69,7 +69,7 @@
     "message": "没有可聚合的页面"
   },
   "languageModalTitle": {
-    "message": "🌐 界面语言"
+    "message": "界面语言"
   },
   "languageModalNotReady": {
     "message": "界面语言弹窗暂未就绪，请刷新页面后重试"
@@ -90,7 +90,7 @@
     "message": "API Key 设置"
   },
   "menuTheme": {
-    "message": "深色模式"
+    "message": "外观"
   },
   "menuLanguage": {
     "message": "界面语言"
@@ -105,7 +105,7 @@
     "message": "自定义规则暂未就绪，请刷新页面后重试"
   },
   "customRulesTitle": {
-    "message": "🧩 自定义规则"
+    "message": "自定义规则"
   },
   "customRulesLoading": {
     "message": "正在读取规则…"
@@ -323,15 +323,33 @@
   "customRulesErrorSave": {
     "message": "保存失败：$1"
   },
-  "customRulesColor_grey": { "message": "灰色" },
-  "customRulesColor_blue": { "message": "蓝色" },
-  "customRulesColor_red": { "message": "红色" },
-  "customRulesColor_yellow": { "message": "黄色" },
-  "customRulesColor_green": { "message": "绿色" },
-  "customRulesColor_pink": { "message": "粉色" },
-  "customRulesColor_purple": { "message": "紫色" },
-  "customRulesColor_cyan": { "message": "青色" },
-  "customRulesColor_orange": { "message": "橙色" },
+  "customRulesColor_grey": {
+    "message": "灰色"
+  },
+  "customRulesColor_blue": {
+    "message": "蓝色"
+  },
+  "customRulesColor_red": {
+    "message": "红色"
+  },
+  "customRulesColor_yellow": {
+    "message": "黄色"
+  },
+  "customRulesColor_green": {
+    "message": "绿色"
+  },
+  "customRulesColor_pink": {
+    "message": "粉色"
+  },
+  "customRulesColor_purple": {
+    "message": "紫色"
+  },
+  "customRulesColor_cyan": {
+    "message": "青色"
+  },
+  "customRulesColor_orange": {
+    "message": "橙色"
+  },
   "menuFloatingStatsOn": {
     "message": "统计浮窗：开启"
   },
@@ -354,13 +372,13 @@
     "message": "$1 + E 快速切回"
   },
   "footerEmptyPrevTab": {
-    "message": "随便切换个网页，这里就会记录你的上一个标签页啦 👇"
+    "message": "随便切换个网页，这里就会记录你的上一个标签页啦"
   },
   "errorWebSearchFailed": {
     "message": "网页搜索失败"
   },
   "listAiSwitchingToAiSearch": {
-    "message": "💡 未找到精确匹配结果，已自动切换至 AI 模糊搜索..."
+    "message": "未找到精确匹配结果，已自动切换至 AI 模糊搜索..."
   },
   "listBgUnreachable": {
     "message": "无法连接扩展后台，请重试或重新加载扩展。"
@@ -369,16 +387,16 @@
     "message": "未找到匹配的标签页"
   },
   "listNoMatchForKeyword": {
-    "message": "「🫡 YesSir」翻遍了所有角落，似乎没有关于「$1」的记录"
+    "message": "「YesSir」翻遍了所有角落，似乎没有关于「$1」的记录"
   },
   "aiSearchBannerLabel": {
-    "message": "✨ AI 搜索"
+    "message": "AI 搜索"
   },
   "webSuggestLoading": {
-    "message": "🕵️ 正在搜索边界巡逻中..."
+    "message": "正在搜索边界巡逻中..."
   },
   "webSuggestNoSuggestionsFor": {
-    "message": "🙁 未找到「$1」相关建议，可直接按 Enter 搜索"
+    "message": "未找到「$1」相关建议，可直接按 Enter 搜索"
   },
   "webSuggestEnterHint": {
     "message": "Enter 搜索"
@@ -387,19 +405,19 @@
     "message": "YesSir，正在整理 $1 个标签页，请稍作等待…"
   },
   "toastUsageRecorded": {
-    "message": "🫡 YesSir，已记录本次使用，累计 $1 次"
+    "message": "YesSir，已记录本次使用，累计 $1 次"
   },
   "modifierModalTitle": {
-    "message": "⌨️ 修饰键设置"
+    "message": "修饰键设置"
   },
   "modifierModalDesc": {
     "message": "按住修饰键双击空白处关闭当前标签页 & 双击修饰键呼出标签页管理看板。"
   },
   "apiKeyModalTitle": {
-    "message": "🔑 API Key 设置"
+    "message": "API Key 设置"
   },
   "apiKeyModalBody": {
-    "message": "「🫡 YesSir」标签页管理的 AI 功能依托于大模型处理，当前版本仅支持配置 DeepSeek 提供的 API key。"
+    "message": "「YesSir」标签页管理的 AI 功能依托于大模型处理，当前版本仅支持配置 DeepSeek 提供的 API key。"
   },
   "apiKeyShowTitle": {
     "message": "显示 API key"
@@ -417,7 +435,7 @@
     "message": "加载中…"
   },
   "statsTitle5d": {
-    "message": "「🫡 YesSir」近 5 天使用统计"
+    "message": "「YesSir」近 5 天使用统计"
   },
   "statsDoubleTapPanel": {
     "message": "双击 $1 呼出面板"
@@ -438,10 +456,10 @@
     "message": "双击关闭 & 双击修饰键切换<br>均使用此快捷键触发"
   },
   "feedbackFlyoutTitle": {
-    "message": "🫡 报告长官！"
+    "message": "报告长官！"
   },
   "feedbackFlyoutBody1": {
-    "message": "看到您高频使用「🫡 YesSir」，希望它有帮到您。若觉得顺手，欢迎在商店赐予好评 ✨"
+    "message": "看到您高频使用「YesSir」，希望它有帮到您。若觉得顺手，欢迎在商店赐予好评"
   },
   "feedbackFlyoutBody2": {
     "message": "若有建议也欢迎直接反馈："
@@ -459,19 +477,19 @@
     "message": "上一个标签页已关闭或不存在"
   },
   "toastPrevTabUnknown": {
-    "message": "😅 上一个标签页似乎已关闭或无记录"
+    "message": "上一个标签页似乎已关闭或无记录"
   },
   "toastExtensionBusy": {
     "message": "扩展暂时未响应，请轻点页面后再试或刷新本页（睡眠唤醒后较常见）。"
   },
   "toastTopicLearned": {
-    "message": "🫡 YesSir，分组偏好已记录，下次 AI 分组按新规则执行"
+    "message": "YesSir，分组偏好已记录，下次 AI 分组按新规则执行"
   },
   "bgNothingToRestore": {
     "message": "没有可恢复的标签页"
   },
   "bgSwitchSuccess": {
-    "message": "🫡 YesSir，已切回上一个标签页"
+    "message": "YesSir，已切回上一个标签页"
   },
   "bgSearchNeedKeyword": {
     "message": "请输入搜索关键词"
@@ -489,7 +507,7 @@
     "message": "使用指引"
   },
   "onboardingTitle": {
-    "message": "🫡 YesSir 使用指引"
+    "message": "YesSir 使用指引"
   },
   "onboardingOpen": {
     "message": "双击 $1 → 快速唤醒标签管理面板。"
@@ -520,5 +538,56 @@
   },
   "domainNameSaveFailed": {
     "message": "名称保存失败，请重试"
+  },
+  "commandSwitchLastTab": {
+    "message": "切回上一个看过的标签页"
+  },
+  "btnBack": {
+    "message": "返回"
+  },
+  "pinDragGuideText": {
+    "message": "拖拽标签到面板左 / 右侧即可置顶"
+  },
+  "pinDragGuideDismiss": {
+    "message": "知道了"
+  },
+  "menuAccentColor": {
+    "message": "主题色"
+  },
+  "accentBlue": {
+    "message": "钴蓝"
+  },
+  "accentEmerald": {
+    "message": "翡翠绿"
+  },
+  "accentAmber": {
+    "message": "琥珀橙"
+  },
+  "accentRose": {
+    "message": "玫瑰红"
+  },
+  "accentViolet": {
+    "message": "丁香紫"
+  },
+  "accentGraphite": {
+    "message": "石墨灰"
+  },
+  "themeSystem": {
+    "message": "系统"
+  },
+  "themeAuto": {
+    "message": "自动"
+  },
+  "themeLight": {
+    "message": "浅色"
+  },
+  "themeDark": {
+    "message": "深色"
+  },
+  "themeSystemDesc": {
+    "message": "跟随系统深浅模式"
+  },
+  "themeAutoDesc": {
+    "message": "按当前网页背景明暗自动适配"
   }
 }

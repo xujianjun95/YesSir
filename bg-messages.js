@@ -502,58 +502,21 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true;
     }
 
-    // ── 切回全局「上一个看过的」标签页（先聚焦窗口再激活标签，需 windows 权限） ──
+    // ── 切回全局「上一个看过的」标签页（先激活标签再聚焦窗口，需 windows 权限） ──
     else if (request.action === 'switch_to_last_tab') {
         (async () => {
             try {
-                await tabHistoryReady;
+                const senderTabId = sender && sender.tab ? sender.tab.id : null;
+                const result = await performSwitchToLastTab({ source: 'content', senderTabId });
+                sendResponse(result);
             } catch (err) {
-                console.error('switch_to_last_tab (tabHistoryReady):', err);
-                sendResponse({ success: false, reason: 'history_error', error: String(err && err.message || err) });
-                return;
-            }
-            const last = globalTabHistory.last;
-            if (!last || !last.tabId) {
-                sendResponse({ success: false, reason: 'no_last' });
-                return;
-            }
-            chrome.tabs.get(last.tabId, (tab) => {
-                if (chrome.runtime.lastError || !tab) {
-                    globalTabHistory.last = null;
-                    void persistGlobalTabHistory();
-                    sendResponse({ success: false, reason: 'gone', error: 'Tab closed' });
-                    return;
-                }
-                const winId = tab.windowId;
-                const tid = tab.id;
-                chrome.windows.update(winId, { focused: true }, () => {
-                    if (chrome.runtime.lastError) {
-                        sendResponse({
-                            success: false,
-                            reason: 'window',
-                            message: chrome.runtime.lastError.message,
-                        });
-                        return;
-                    }
-                    chrome.tabs.update(tid, { active: true }, () => {
-                        if (chrome.runtime.lastError) {
-                            sendResponse({
-                                success: false,
-                                reason: 'tab',
-                                message: chrome.runtime.lastError.message,
-                            });
-                            return;
-                        }
-                        chrome.tabs.sendMessage(tid, { action: 'force_hide_switcher' }).catch(() => {});
-                        chrome.tabs.sendMessage(tid, {
-                            action: 'show_message_toast',
-                            message: bgT('bgSwitchSuccess'),
-                            durationMs: 2800,
-                        }).catch(() => {});
-                        sendResponse({ success: true });
-                    });
+                console.error('switch_to_last_tab:', err);
+                sendResponse({
+                    success: false,
+                    reason: 'history_error',
+                    error: String(err && err.message ? err.message : err),
                 });
-            });
+            }
         })();
         return true;
     }
@@ -561,31 +524,23 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     else if (request.action === 'get_last_context') {
         (async () => {
             try {
-                await tabHistoryReady;
-                const last = globalTabHistory.last;
-                if (!last || !last.tabId) {
+                const senderTabId = sender && sender.tab ? sender.tab.id : null;
+                const { tab, item } = await getLastSwitchableTab(senderTabId);
+                if (!item || !item.tabId) {
                     sendResponse({ lastTab: null });
                     return;
                 }
 
-                // 历史记录可能来自旧版本，现场补齐 URL 与 favicon，供 footer 稳定展示站点图标。
-                let lastTab = last;
-                try {
-                    const tab = await chrome.tabs.get(last.tabId);
-                    const domain = getDomainFromUrl(tab.url || last.url || '');
-                    lastTab = {
-                        ...last,
-                        windowId: tab.windowId,
-                        title: tab.title || last.title || bgT('footerUntitled'),
-                        url: tab.url || last.url || '',
-                        favIconUrl: tab.favIconUrl || last.favIconUrl || (domain ? String(faviconCache[domain] || '') : ''),
-                    };
-                    saveFaviconToCache(lastTab.url, lastTab.favIconUrl);
-                    globalTabHistory.last = lastTab;
-                    void persistGlobalTabHistory();
-                } catch (_) {
-                    // 标签查询短暂失败时仍返回已保存的上下文，不影响 footer 文案与快捷切回。
-                }
+                const url = (tab && tab.url) || item.url || '';
+                const domain = getDomainFromUrl(url);
+                const lastTab = {
+                    ...item,
+                    windowId: (tab && tab.windowId) != null ? tab.windowId : item.windowId,
+                    title: (tab && tab.title) || item.title || bgT('footerUntitled'),
+                    url,
+                    favIconUrl: (tab && tab.favIconUrl) || item.favIconUrl || (domain ? String(faviconCache[domain] || '') : ''),
+                };
+                saveFaviconToCache(lastTab.url, lastTab.favIconUrl);
                 sendResponse({ lastTab });
             } catch (err) {
                 console.error('get_last_context:', err);
@@ -746,3 +701,11 @@ chrome.action.onClicked.addListener(async (tab) => {
         await chrome.tabs.sendMessage(tab.id, { action: 'toggle_switcher', tabs, currentWindowId });
     } catch (_) {}
 });
+
+if (typeof chrome !== 'undefined' && chrome.commands && chrome.commands.onCommand) {
+    chrome.commands.onCommand.addListener((command) => {
+        if (command === 'switch_to_last_tab') {
+            void performSwitchToLastTab({ source: 'command' });
+        }
+    });
+}

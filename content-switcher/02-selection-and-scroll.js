@@ -22,6 +22,7 @@ function updateSwitcherSelection(newIdx) {
     if (oldItem) {
         oldItem.dataset.selected = 'false';
         oldItem.style.background = getUnselectedItemBackground(oldItem);
+        oldItem.style.boxShadow = 'none';
         oldItem.style.opacity = oldItem.dataset.activeInSourceWindow === 'true' ? '1' : '0.8';
         const title = oldItem.querySelector('.ys-tab-title');
         if (title) {
@@ -47,6 +48,7 @@ function updateSwitcherSelection(newIdx) {
         newItem.style.background = isAnyActive
             ? TAB_ROW_ACTIVE_BG
             : TAB_ROW_SELECTED_BG;
+        newItem.style.boxShadow = 'var(--ys-row-selected-stroke, none)';
         const title = newItem.querySelector('.ys-tab-title');
         if (title) {
             title.style.color = getTabTitleColor(newItem, title);
@@ -72,7 +74,7 @@ function scrollToSelected(forceCenter = false) {
             const listRect = list.getBoundingClientRect();
             const itemRect = item.getBoundingClientRect();
             if (itemRect.top < listRect.top || itemRect.bottom > listRect.bottom) {
-                item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                item.scrollIntoView({ block: 'nearest', behavior: 'auto' });
             }
         }
     }

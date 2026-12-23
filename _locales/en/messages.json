@@ -1,12 +1,12 @@
 {
   "extensionName": {
-    "message": "YesSir - Tab Groups, AI Search & Quick Switch"
+    "message": "YesSir - AI Tab Manager"
   },
   "extensionDescription": {
-    "message": "Too many tabs? YesSir uses AI to group and organize them across windows, so you can search, switch, and close tabs with ease."
+    "message": "Group tabs by project or topic with AI. Search and switch tabs across windows and quickly restore closed tabs."
   },
   "panelTitle": {
-    "message": "\"🫡 YesSir\" Tab Manager"
+    "message": "\"YesSir\"Tab Manager"
   },
   "searchPlaceholder": {
     "message": "Search titles, URLs, or domains..."
@@ -51,7 +51,7 @@
     "message": "Couldn’t group tabs: $1"
   },
   "toastGroupSuccess": {
-    "message": "✅ Done—created $1 tab groups."
+    "message": "Done—created $1 tab groups."
   },
   "toastGroupIncomplete": {
     "message": "Grouping didn’t finish."
@@ -69,7 +69,7 @@
     "message": "No tabs available to group."
   },
   "languageModalTitle": {
-    "message": "🌐 Language"
+    "message": "Language"
   },
   "languageModalNotReady": {
     "message": "The language dialog isn’t ready. Refresh the page and try again."
@@ -90,7 +90,7 @@
     "message": "API key"
   },
   "menuTheme": {
-    "message": "Dark mode"
+    "message": "Appearance"
   },
   "menuLanguage": {
     "message": "Language"
@@ -105,7 +105,7 @@
     "message": "Custom rules aren’t ready. Refresh the page and try again."
   },
   "customRulesTitle": {
-    "message": "🧩 Custom rules"
+    "message": "Custom rules"
   },
   "customRulesLoading": {
     "message": "Loading rules…"
@@ -323,15 +323,33 @@
   "customRulesErrorSave": {
     "message": "Couldn’t save: $1"
   },
-  "customRulesColor_grey": { "message": "Grey" },
-  "customRulesColor_blue": { "message": "Blue" },
-  "customRulesColor_red": { "message": "Red" },
-  "customRulesColor_yellow": { "message": "Yellow" },
-  "customRulesColor_green": { "message": "Green" },
-  "customRulesColor_pink": { "message": "Pink" },
-  "customRulesColor_purple": { "message": "Purple" },
-  "customRulesColor_cyan": { "message": "Cyan" },
-  "customRulesColor_orange": { "message": "Orange" },
+  "customRulesColor_grey": {
+    "message": "Grey"
+  },
+  "customRulesColor_blue": {
+    "message": "Blue"
+  },
+  "customRulesColor_red": {
+    "message": "Red"
+  },
+  "customRulesColor_yellow": {
+    "message": "Yellow"
+  },
+  "customRulesColor_green": {
+    "message": "Green"
+  },
+  "customRulesColor_pink": {
+    "message": "Pink"
+  },
+  "customRulesColor_purple": {
+    "message": "Purple"
+  },
+  "customRulesColor_cyan": {
+    "message": "Cyan"
+  },
+  "customRulesColor_orange": {
+    "message": "Orange"
+  },
   "menuFloatingStatsOn": {
     "message": "Usage widget: On"
   },
@@ -354,13 +372,13 @@
     "message": "$1 + E to go back"
   },
   "footerEmptyPrevTab": {
-    "message": "Switch to another tab once—your previous tab will show up here 👇"
+    "message": "Switch to another tab once—your previous tab will show up here"
   },
   "errorWebSearchFailed": {
     "message": "Web search failed"
   },
   "listAiSwitchingToAiSearch": {
-    "message": "💡 No exact matches—switching to AI-powered search..."
+    "message": "No exact matches—switching to AI-powered search..."
   },
   "listBgUnreachable": {
     "message": "Can’t reach the extension background. Try again or reload the extension."
@@ -372,13 +390,13 @@
     "message": "YesSir couldn’t find anything for “$1”."
   },
   "aiSearchBannerLabel": {
-    "message": "✨ AI search"
+    "message": "AI search"
   },
   "webSuggestLoading": {
-    "message": "🕵️ Fetching suggestions..."
+    "message": "Fetching suggestions..."
   },
   "webSuggestNoSuggestionsFor": {
-    "message": "🙁 No suggestions for “$1”. Press Enter to search anyway."
+    "message": "No suggestions for “$1”. Press Enter to search anyway."
   },
   "webSuggestEnterHint": {
     "message": "Enter · Search"
@@ -387,16 +405,16 @@
     "message": "YesSir—organizing $1 tabs. Just a moment…"
   },
   "toastUsageRecorded": {
-    "message": "🫡 YesSir—logged. Total uses: $1."
+    "message": "YesSir—logged. Total uses: $1."
   },
   "modifierModalTitle": {
-    "message": "⌨️ Modifier keys"
+    "message": "Modifier keys"
   },
   "modifierModalDesc": {
     "message": "Hold a modifier and double-click empty space to close the tab. Double-tap the modifier to open the tab manager."
   },
   "apiKeyModalTitle": {
-    "message": "🔑 API key"
+    "message": "API key"
   },
   "apiKeyModalBody": {
     "message": "AI features use a large language model. This build supports a DeepSeek API key only."
@@ -417,7 +435,7 @@
     "message": "Loading…"
   },
   "statsTitle5d": {
-    "message": "\"🫡 YesSir\" — last 5 days"
+    "message": "\"YesSir\"— last 5 days"
   },
   "statsDoubleTapPanel": {
     "message": "Double-click $1 to open this panel"
@@ -438,10 +456,10 @@
     "message": "Same shortcut for double-click close & double-tap to switch panels."
   },
   "feedbackFlyoutTitle": {
-    "message": "🫡 Thanks for using YesSir!"
+    "message": "Thanks for using YesSir!"
   },
   "feedbackFlyoutBody1": {
-    "message": "You’ve been using YesSir a lot—we hope it helps. If it does, a quick review on the Chrome Web Store means a lot ✨"
+    "message": "You’ve been using YesSir a lot—we hope it helps. If it does, a quick review on the Chrome Web Store means a lot"
   },
   "feedbackFlyoutBody2": {
     "message": "Suggestions? Reach out:"
@@ -459,19 +477,19 @@
     "message": "That tab was closed or isn’t available anymore."
   },
   "toastPrevTabUnknown": {
-    "message": "😅 Can’t find that previous tab."
+    "message": "Can’t find that previous tab."
   },
   "toastExtensionBusy": {
     "message": "Extension didn’t respond—click the page and try again, or refresh (common after the background wakes up)."
   },
   "toastTopicLearned": {
-    "message": "🫡 YesSir, preference saved — next AI grouping will follow new rules."
+    "message": "YesSir, preference saved — next AI grouping will follow new rules."
   },
   "bgNothingToRestore": {
     "message": "Nothing to restore."
   },
   "bgSwitchSuccess": {
-    "message": "🫡 YesSir—back to your previous tab."
+    "message": "YesSir—back to your previous tab."
   },
   "bgSearchNeedKeyword": {
     "message": "Enter a search query."
@@ -489,7 +507,7 @@
     "message": "Quick Start"
   },
   "onboardingTitle": {
-    "message": "🫡 YesSir — Quick Start"
+    "message": "YesSir — Quick Start"
   },
   "onboardingOpen": {
     "message": "Double-tap $1 → open the tab manager panel."
@@ -520,5 +538,56 @@
   },
   "domainNameSaveFailed": {
     "message": "Couldn’t save the name. Try again."
+  },
+  "commandSwitchLastTab": {
+    "message": "Switch to the previously viewed tab"
+  },
+  "btnBack": {
+    "message": "Back"
+  },
+  "pinDragGuideText": {
+    "message": "Drag a tab to the left or right side to pin"
+  },
+  "pinDragGuideDismiss": {
+    "message": "Got it"
+  },
+  "menuAccentColor": {
+    "message": "Accent color"
+  },
+  "accentBlue": {
+    "message": "Cobalt"
+  },
+  "accentEmerald": {
+    "message": "Emerald"
+  },
+  "accentAmber": {
+    "message": "Amber"
+  },
+  "accentRose": {
+    "message": "Rose"
+  },
+  "accentViolet": {
+    "message": "Violet"
+  },
+  "accentGraphite": {
+    "message": "Graphite"
+  },
+  "themeSystem": {
+    "message": "System"
+  },
+  "themeAuto": {
+    "message": "Auto"
+  },
+  "themeLight": {
+    "message": "Light"
+  },
+  "themeDark": {
+    "message": "Dark"
+  },
+  "themeSystemDesc": {
+    "message": "Follow OS appearance"
+  },
+  "themeAutoDesc": {
+    "message": "Adapt to page background"
   }
 }

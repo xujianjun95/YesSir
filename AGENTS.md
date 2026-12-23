@@ -56,7 +56,7 @@ YesSir/
 ## 3. 项目是什么（技术要点）
 
 - **Chrome 扩展（Manifest V3）**，名称与描述走 i18n：`manifest.json` 中 `__MSG_extensionName__` 等，默认语言 `zh_CN`（见 `_locales/zh_CN/messages.json`、`en`）。
-- **当前版本号**：见 `manifest.json` 的 `"version"` 字段（当前为 `1.5.5`）。
+- **当前版本号**：见 `manifest.json` 的 `"version"` 字段（当前为 `1.5.8`）。
 - **根目录 `proxy-server/`**：独立的 **Node.js 中转服务**，用于 DeepSeek 代理与限流；当前仅对 AI 聚合与 AI 搜索设置每日限额，页面标签不设每日上限；**不属于**扩展打包进 `.crx` 的部分，需单独部署。
 
 ---

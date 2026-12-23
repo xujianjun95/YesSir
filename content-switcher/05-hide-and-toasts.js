@@ -1,10 +1,16 @@
 // ─── 05 关闭面板、初始高亮、聚合进度条与通用 Toast（依赖 02 的 updateSwitcherSelection）──────
 
+let _ysHideSwitcherTimer = null;
+
 /**
  * @param {{ immediate?: boolean }} [opts]
  * immediate：立即从 DOM 移除（用于 showSwitcher 换肤/换语言等「马上建新面板」场景，避免与旧 DOM 共存的重复 id，导致 focus/Tab 绑到错误节点）
  */
 function hideSwitcher(opts) {
+    if (_ysHideSwitcherTimer) {
+        clearTimeout(_ysHideSwitcherTimer);
+        _ysHideSwitcherTimer = null;
+    }
     const immediate = !!(opts && opts.immediate);
     const wasVisible = switcherVisible;
     switcherVisible = false;
@@ -38,15 +44,40 @@ function hideSwitcher(opts) {
 
     if (immediate) {
         overlay.remove();
+        if (typeof ysCleanupLiquidGlassLenses === 'function') ysCleanupLiquidGlassLenses();
         return;
     }
 
-    overlay.style.opacity = '0';
-    if (card) {
-        card.style.opacity   = '0';
-        card.style.transform = 'translateY(6px)';
+    overlay.style.pointerEvents = 'none';
+    const backdrop = document.getElementById('ys-switcher-backdrop');
+    if (backdrop) {
+        backdrop.style.transition = 'opacity 110ms ease-out';
+        backdrop.style.opacity = '0';
     }
-    setTimeout(() => overlay.remove(), 300);
+    const settingsMenu = document.getElementById('ys-settings-dropdown');
+    if (settingsMenu) {
+        settingsMenu.style.transition = 'opacity 90ms ease-out';
+        settingsMenu.style.opacity = '0';
+    }
+    const pinnedCol = document.getElementById('ys-pinned-col');
+    if (pinnedCol && pinnedCol.style.display !== 'none') {
+        pinnedCol.style.transition = 'transform 110ms ease-in, opacity 100ms ease-out';
+        pinnedCol.style.transform = `${pinnedCol.style.transform || 'translateY(-50%)'} scale(0.97)`;
+        pinnedCol.style.opacity = '0';
+    }
+    if (card) {
+        const baseTransform = card.style.transform && card.style.transform !== 'none'
+            ? card.style.transform.replace(/\s*scale\([^)]*\)/g, '')
+            : '';
+        card.style.transition = 'transform 110ms ease-in';
+        card.style.transform = `${baseTransform} translateY(5px) scale(0.975)`.trim();
+    }
+
+    _ysHideSwitcherTimer = setTimeout(() => {
+        _ysHideSwitcherTimer = null;
+        if (overlay.isConnected) overlay.remove();
+        if (typeof ysCleanupLiquidGlassLenses === 'function') ysCleanupLiquidGlassLenses();
+    }, 115);
 }
 
 function initSwitcherHighlight() {
@@ -55,13 +86,13 @@ function initSwitcherHighlight() {
     });
 }
 
-/** AI 聚合等耗时操作：Emoji 每秒轮播 + 左右挤开过渡，返回关闭函数 */
+/** AI 聚合等耗时操作：Kubai 图标每秒轮播 + 左右挤开过渡，返回关闭函数 */
 function showProcessingToast(count) {
     const existed = document.getElementById('ys-processing-toast');
     if (existed) existed.remove();
 
-    const emojis = ['🫡', '🤔', '⏳', '🔍', '🪄', '⚙️', '🚀', '🧠', '🧩', '✨'];
-    let emojiIdx = 0;
+    const iconNames = ['sparkles', 'search', 'wand', 'settings', 'rocket', 'puzzle', 'hourglass', 'zap'];
+    let iconIdx = 0;
     const SLIDE_PX = 14;
     const OUT_MS = 200;
     const IN_MS = 260;
@@ -111,15 +142,16 @@ function showProcessingToast(count) {
     const emojiSpan = document.createElement('span');
     emojiSpan.className = 'ys-processing-emoji';
     Object.assign(emojiSpan.style, {
-        display: 'inline-block',
-        fontSize: '15px',
-        lineHeight: '1.2',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
         transform: 'translateX(0)',
         opacity: '1',
         transition: `transform ${OUT_MS}ms cubic-bezier(0.4, 0, 0.2, 1), opacity ${OUT_MS}ms ease`,
         willChange: 'transform, opacity',
     });
-    emojiSpan.textContent = emojis[0];
+    const renderIconHtml = (name) => (typeof ysKubaiIconSvg === 'function' ? ysKubaiIconSvg(name, 16) : '');
+    emojiSpan.innerHTML = renderIconHtml(iconNames[0]);
     emojiSlot.appendChild(emojiSpan);
 
     const textSpan = document.createElement('span');
@@ -133,8 +165,8 @@ function showProcessingToast(count) {
 
     function swapEmoji() {
         if (!emojiSpan.isConnected) return;
-        emojiIdx = (emojiIdx + 1) % emojis.length;
-        const next = emojis[emojiIdx];
+        iconIdx = (iconIdx + 1) % iconNames.length;
+        const next = iconNames[iconIdx];
 
         emojiSpan.style.transition = `transform ${OUT_MS}ms cubic-bezier(0.4, 0, 0.2, 1), opacity ${OUT_MS}ms ease`;
         emojiSpan.style.transform = `translateX(-${SLIDE_PX}px)`;
@@ -142,7 +174,7 @@ function showProcessingToast(count) {
 
         setTimeout(() => {
             if (!emojiSpan.isConnected) return;
-            emojiSpan.textContent = next;
+            emojiSpan.innerHTML = renderIconHtml(next);
             emojiSpan.style.transition = 'none';
             emojiSpan.style.transform = `translateX(${SLIDE_PX}px)`;
             emojiSpan.style.opacity = '0';
@@ -169,8 +201,8 @@ function showProcessingToast(count) {
 }
 
 /** 结果提示：与 content.js 的 showYsMessageToast 同款毛玻璃样式，避免三套视觉 */
-function showCustomToast(msg, durationMs = 3000) {
+function showCustomToast(msg, durationMs = 3000, iconName = '') {
     if (typeof showYsMessageToast === 'function') {
-        showYsMessageToast(msg, durationMs);
+        showYsMessageToast(msg, durationMs, iconName);
     }
 }

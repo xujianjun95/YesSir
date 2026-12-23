@@ -8,16 +8,12 @@ const switcher = fs.readFileSync(path.join(root, 'content-switcher/04-show-switc
 const zh = JSON.parse(fs.readFileSync(path.join(root, '_locales/zh_CN/messages.json'), 'utf8'));
 const en = JSON.parse(fs.readFileSync(path.join(root, '_locales/en/messages.json'), 'utf8'));
 
-assert(!content.includes('prefers-color-scheme'), 'theme must not follow the browser or system color scheme');
-assert(!content.includes('ysEnsureSystemThemeMediaListener'), 'system theme listener must be removed');
-assert(content.includes("return mode === 'dark' ? 'dark' : 'light';"), 'legacy and invalid modes must fall back to light');
-assert(switcher.includes('const createSwitch = (checked, label) =>'), 'theme must use an inline switch');
-assert(switcher.includes("const nextThemeMode = darkModeEnabled ? 'dark' : 'light';"), 'the switch must toggle light and dark');
-assert(!switcher.includes("val: 'system'"), 'system mode must be removed from theme settings');
-assert(!switcher.includes('showThemeModeModal'), 'theme must not open a secondary dialog');
-assert(!zh.themeSystem && !en.themeSystem, 'system theme copy must be removed from both locales');
-assert(!zh.themeModalTitle && !en.themeModalTitle, 'obsolete theme dialog copy must be removed');
-assert.strictEqual(zh.menuTheme.message, '深色模式', 'Chinese menu must describe the inline switch');
+assert(content.includes("return ['system', 'auto', 'light', 'dark'].includes(mode) ? mode : 'auto';"), 'theme must normalize to system/auto/light/dark with auto as default');
+assert(content.includes('function ysDetectPageIsDark()'), 'page background brightness detector must exist');
+assert(content.includes('function ysResolveThemeMode(mode)'), 'theme must resolve system/auto/light/dark modes');
+assert(switcher.includes("className = 'ys-theme-segment'"), 'appearance must use a 4-way segmented control');
+assert(switcher.includes("key: 'system'") && switcher.includes("key: 'auto'") && switcher.includes("key: 'light'") && switcher.includes("key: 'dark'"), 'segmented control must include system, auto, light, dark');
+assert.strictEqual(zh.menuTheme.message, '外观', 'Chinese menu must label the appearance section');
 assert.strictEqual(zh.menuEnglishMode.message, '英文界面', 'Chinese menu must describe the inline language switch');
 assert(switcher.includes("const languageSwitch = createSwitch(englishEnabled, ysT('menuEnglishMode'))"), 'language must use an inline switch');
 assert(content.includes('// initFloatingWidget();'), 'floating widget bootstrap must remain disabled but recoverable');
