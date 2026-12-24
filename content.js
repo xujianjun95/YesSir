@@ -3015,7 +3015,9 @@ function showYsOnboarding(modLabel, dismissedKey) {
         boxSizing:            'border-box',
     });
 
-    const obIcon = (name) => (typeof ysKubaiIconSvg === 'function' ? ysKubaiIconSvg(name, 16) : '');
+    const obIcon = (name, size = 16) => (typeof ysKubaiIconSvg === 'function' ? ysKubaiIconSvg(name, size) : '');
+    const modKeyHtml = `<kbd class="ys-kbd">${ysEscapeHtml(modLabel)}</kbd>`;
+    const aiGroupHtml = `<span class="ys-top-primary-btn" style="height:19px;padding:0 6px;gap:3px;font-size:10.5px;vertical-align:middle;pointer-events:none;">${obIcon('sparkles', 11)}${ysEscapeHtml(ysT('btnAiGroup'))}</span>`;
     widget.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px;">
             <div style="display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;letter-spacing:0.01em;color:var(--ys-text-title,rgba(35,45,70,0.95));">${obIcon('book-open')}<span>${ysT('onboardingTitle')}</span></div>
@@ -3024,22 +3026,21 @@ function showYsOnboarding(modLabel, dismissedKey) {
         <div style="display:flex;flex-direction:column;gap:7px;">
             <div style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;background:var(--ys-btn-bg,rgba(0,0,0,0.04));">
                 <span style="width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${obIcon('keyboard')}</span>
-                <div style="font-size:12px;color:var(--ys-text-primary);line-height:1.5;">${ysT('onboardingOpen', [modLabel])}</div>
+                <div style="font-size:12px;color:var(--ys-text-primary);line-height:1.5;">${ysT('onboardingOpen', [modKeyHtml])}</div>
             </div>
             <div style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;background:var(--ys-btn-bg,rgba(0,0,0,0.04));">
                 <span style="width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${obIcon('mouse-pointer-click')}</span>
-                <div style="font-size:12px;color:var(--ys-text-primary);line-height:1.5;">${ysT('onboardingClose', [modLabel])}</div>
+                <div style="font-size:12px;color:var(--ys-text-primary);line-height:1.5;">${ysT('onboardingClose', [modKeyHtml])}</div>
             </div>
             <div style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;background:var(--ys-btn-bg,rgba(0,0,0,0.04));">
                 <span style="width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${obIcon('folders')}</span>
-                <div style="font-size:12px;color:var(--ys-text-primary);line-height:1.5;">${ysT('onboardingDrag')}</div>
+                <div style="font-size:12px;color:var(--ys-text-primary);line-height:1.5;">${ysT('onboardingAiGroup', [aiGroupHtml])}</div>
             </div>
             <div style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;background:var(--ys-btn-bg,rgba(0,0,0,0.04));">
                 <span style="width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${obIcon('pin')}</span>
                 <div style="font-size:12px;color:var(--ys-text-primary);line-height:1.5;">${ysT('onboardingPin')}</div>
             </div>
         </div>
-        <div style="margin-top:9px;font-size:11px;color:var(--ys-text-muted,rgba(100,110,130,0.6));text-align:center;line-height:1.4;">${ysT('onboardingHint')}</div>
     `;
 
     document.body.appendChild(widget);

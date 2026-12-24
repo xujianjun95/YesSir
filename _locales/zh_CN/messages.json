@@ -510,19 +510,16 @@
     "message": "YesSir 使用指引"
   },
   "onboardingOpen": {
-    "message": "双击 $1 → 快速唤醒标签管理面板。"
+    "message": "双击 $1，打开标签面板"
   },
   "onboardingClose": {
-    "message": "$1 + 双击空白处 → 快捷关闭当前标签页。"
+    "message": "按住 $1 双击页面空白处，关闭本页"
   },
-  "onboardingDrag": {
-    "message": "AI 智能分组 → 自由拖拽标签调整分类，YesSir 将自动记住您的使用偏好，越用越好用！"
+  "onboardingAiGroup": {
+    "message": "点击 $1，按主题整理标签页"
   },
   "onboardingPin": {
-    "message": "拖拽置顶 → 在面板内轻松拖拽即可置顶，核心任务一目了然～"
-  },
-  "onboardingHint": {
-    "message": "点击右上角 × 可关闭此提示"
+    "message": "将标签页拖到面板左侧或右侧即可置顶"
   },
   "pinnedSlotHint": {
     "message": "拖入置顶"
