@@ -1,6 +1,10 @@
-# YesSir
+<p align="center">
+  <a href="./docs/images/yessir-logo.png"><img src="./docs/images/yessir-logo.png" width="256" alt="YesSir 标志，小黄文件夹里装着一张蓝色网页标签"></a>
+</p>
 
-**双击 ⌘ 或 Ctrl，找到刚才那个标签页。**
+<h1 align="center">YesSir</h1>
+
+<p align="center"><strong>双击 ⌘ 或 Ctrl，找到刚才那个标签页。</strong></p>
 
 YesSir 是一款 Chrome 标签页管理扩展。打开面板，飞书文档、Figma 设计稿和 GitHub 页面会按网站排在一起。记得项目名就能跨网站搜索，常用页面还可以拖到面板两侧置顶。
 
