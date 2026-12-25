@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="./docs/images/yessir-logo.png"><img src="./docs/images/yessir-logo.png" width="256" alt="YesSir 标志，小黄文件夹里装着一张蓝色网页标签"></a>
+  <a href="./docs/images/yessir-1.5.8-logo.png"><img src="./docs/images/yessir-1.5.8-logo.png" width="256" alt="YesSir 标志，小黄文件夹里装着一张蓝色网页标签"></a>
 </p>
 
 <h1 align="center">YesSir</h1>
